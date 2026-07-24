@@ -10,7 +10,7 @@
   </p>
   <p>
     <img src="https://img.shields.io/badge/Chrome-Manifest_V3-4285F4?logo=googlechrome&logoColor=white" alt="Chrome Manifest V3" />
-    <img src="https://img.shields.io/badge/version-0.10.0-0E8A66" alt="version 0.10.0" />
+    <img src="https://img.shields.io/badge/version-0.10.1-0E8A66" alt="version 0.10.1" />
     <img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License" />
   </p>
 </div>
@@ -76,7 +76,7 @@ Key 只保存在 `chrome.storage.local`。不同厂商的 Key 分开存储，切
 - **简历**：随时查看、编辑或复制自己的简历 Markdown，保存后下次填写直接生效；
 - **助手**：表单遇到简历里没有现成答案的内容（自我介绍、游戏经历、开放性问答），直接对话让它按简历代写，回复逐字流式渲染。成稿可以一键插入聚焦的表单字段、复制，或存入「补充资料」让之后的自动填写把它当作依据。代写创作的内容会单独标注，确认后再使用。
 
-不需要时，可以在扩展弹窗或设置的「填写偏好」里关掉悬浮按钮。
+不需要时，可以在扩展弹窗里关掉悬浮按钮。
 
 ## 🧩 支持范围
 

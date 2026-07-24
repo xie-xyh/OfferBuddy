@@ -15,7 +15,7 @@ let currentProvider = 'deepseek';
 /* ---------- 初始化 ---------- */
 
 async function load() {
-  const cfg = await chrome.storage.local.get(['provider', 'apiKeys', 'apiKey', 'baseUrl', 'model', 'resumeMd', 'extraInstructions', 'showResumeFab', 'profileNotes']);
+  const cfg = await chrome.storage.local.get(['provider', 'apiKeys', 'apiKey', 'baseUrl', 'model', 'resumeMd', 'extraInstructions', 'profileNotes']);
   apiKeys = cfg.apiKeys || {};
 
   // 旧版本迁移：单个 apiKey → 按厂商存储
@@ -36,7 +36,6 @@ async function load() {
   $('resume-md').value = cfg.resumeMd || '';
   $('extra-instructions').value = cfg.extraInstructions || '';
   $('profile-notes').value = cfg.profileNotes || '';
-  $('show-resume-fab').checked = OB.isResumeFabEnabled(cfg.showResumeFab);
   updateResumeCount();
   setResumeMode(!$('resume-md').value.trim()); // 有简历 → 预览；无简历 → 直接编辑
   refreshOverview();
@@ -195,7 +194,6 @@ $('save').addEventListener('click', async () => {
     resumeMd: $('resume-md').value,
     extraInstructions: $('extra-instructions').value,
     profileNotes: $('profile-notes').value,
-    showResumeFab: $('show-resume-fab').checked,
   }, { allowEmptyKey: true });
   if (!result.ok) {
     $('save-status').className = 'status error';

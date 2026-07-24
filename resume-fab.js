@@ -4,7 +4,7 @@
    - 简历：查看 / 编辑 / 复制 chrome.storage.local 里的简历 Markdown，保存后即被下次填写直接使用；
    - 助手：基于简历 + 补充资料与模型对话，代写简历没有的内容（自我介绍/游戏经历等），
      成稿可插入聚焦字段、复制、或存入补充资料（自动填写时作为依据）。
-   按钮可拖拽移动，位置存 storage 跨页面生效。可在 popup 或设置页「填写偏好」关闭。
+   按钮可拖拽移动，位置存 storage 跨页面生效。可在扩展 popup 里关闭。
    开关与位置钳制（isResumeFabEnabled / clampFabPos）在 shared/core.js，本文件只做 DOM 与存储交互。
    样式说明：关键布局样式一律用 style.cssText 内联（CSSOM 不受页面 CSP 限制）。
    生命周期：扩展重载后旧实例的 chrome 通道会失效（Extension context invalidated），
