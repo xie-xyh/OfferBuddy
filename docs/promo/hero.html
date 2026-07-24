@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<!-- OfferBuddy README 头图（宣传页）
+     截图："/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new \
+       --screenshot=docs/images/hero.png --window-size=1440,760 \
+       --force-device-scale-factor=2 --hide-scrollbars "file://$PWD/docs/promo/hero.html" -->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  :root {
+    --ink: #1B2434;
+    --ink-2: #2A3550;
+    --muted: #67718A;
+    --line: #E5E8EF;
+    --paper: #F5F6F8;
+    --primary: #2E4BD8;
+    --jade: #0E8A66;
+    --gold: #F2B53A;
+    --rail-1: #121A2C;
+    --rail-2: #1A2340;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1440px; height: 760px; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background:
+      radial-gradient(900px 500px at 88% -10%, rgba(46, 75, 216, .28), transparent 60%),
+      radial-gradient(700px 480px at -8% 108%, rgba(14, 138, 102, .20), transparent 60%),
+      linear-gradient(158deg, var(--rail-1), var(--rail-2) 70%);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    padding: 64px 72px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ---------- 左侧品牌区 ---------- */
+  .brand { width: 520px; flex: none; }
+  .brand-head { display: flex; align-items: center; gap: 14px; }
+  .brand-head img {
+    width: 52px; height: 52px; border-radius: 13px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, .45);
+  }
+  .wordmark { font-size: 24px; font-weight: 700; letter-spacing: -.01em; }
+  .wordmark i { font-style: normal; color: var(--jade); }
+  .brand-line {
+    width: 64px; height: 3px; margin-top: 8px; border-radius: 2px;
+    background: linear-gradient(90deg, var(--jade), rgba(14, 138, 102, .15));
+  }
+  h1 {
+    margin-top: 30px;
+    font-size: 52px;
+    line-height: 1.22;
+    font-weight: 700;
+    letter-spacing: -.015em;
+  }
+  h1 em { font-style: normal; color: #7EE2B8; }
+  .sub {
+    margin-top: 18px;
+    font-size: 16.5px;
+    line-height: 1.75;
+    color: rgba(255, 255, 255, .68);
+    max-width: 460px;
+  }
+  .chips { margin-top: 30px; display: flex; gap: 10px; flex-wrap: wrap; }
+  .chip {
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 14px;
+    border: 1px solid rgba(255, 255, 255, .16);
+    border-radius: 999px;
+    font-size: 13px;
+    color: rgba(255, 255, 255, .85);
+    background: rgba(255, 255, 255, .05);
+  }
+  .chip::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--jade); }
+  .foot {
+    margin-top: 42px;
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: .06em;
+    color: rgba(255, 255, 255, .38);
+  }
+
+  /* ---------- 右侧实景卡 ---------- */
+  .scene {
+    position: relative;
+    flex: 1;
+    height: 632px;
+    margin-left: 56px;
+  }
+  .browser {
+    position: absolute;
+    inset: 0 0 0 0;
+    background: var(--paper);
+    border-radius: 18px;
+    box-shadow: 0 40px 90px rgba(0, 0, 0, .5);
+    overflow: hidden;
+    color: var(--ink);
+  }
+  .browser-bar {
+    height: 40px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 0 16px;
+    background: #ECEFF4;
+    border-bottom: 1px solid var(--line);
+  }
+  .browser-bar i { width: 10px; height: 10px; border-radius: 50%; background: #C9CFDB; }
+  .browser-bar i:first-child { background: #E5655B; }
+  .browser-bar i:nth-child(2) { background: #EFBE4B; }
+  .browser-bar i:nth-child(3) { background: #4EB96A; }
+  .browser-url {
+    margin-left: 10px;
+    flex: 1;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+    background: #fff;
+    border-radius: 999px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .browser-body { position: relative; height: calc(100% - 40px); padding: 26px 30px; }
+
+  .form-title { font-size: 17px; font-weight: 700; color: var(--ink); }
+  .form-sub { margin-top: 3px; font-size: 12px; color: var(--muted); }
+  .badge {
+    position: absolute;
+    top: 22px; right: 26px;
+    display: flex; align-items: center; gap: 7px;
+    padding: 7px 12px;
+    background: var(--ink);
+    color: #fff;
+    border-radius: 10px;
+    font-size: 12px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, .25);
+  }
+  .badge i {
+    width: 10px; height: 10px; border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, .35);
+    border-top-color: #fff;
+  }
+
+  .field { margin-top: 18px; width: 330px; }
+  .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
+  .field .box {
+    height: 38px;
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+    background: #fff;
+    border: 2px solid var(--jade);
+    border-radius: 10px;
+    font-size: 13.5px;
+    color: var(--ink);
+  }
+  .field.doing .box {
+    border-color: var(--primary);
+    height: auto;
+    min-height: 38px;
+    padding: 9px 12px;
+    line-height: 1.65;
+    align-items: flex-start;
+  }
+  .caret { display: inline-block; width: 2px; height: 15px; background: var(--primary); vertical-align: -2px; margin-left: 1px; }
+  .field .tag {
+    display: inline-block;
+    margin-top: 5px;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: .04em;
+    color: var(--primary);
+  }
+
+  /* 助手面板：浮在浏览器卡右下 */
+  .panel {
+    position: absolute;
+    right: 26px;
+    bottom: 22px;
+    width: 350px;
+    background: #fff;
+    border-radius: 14px;
+    box-shadow: 0 24px 60px rgba(18, 26, 44, .35), 0 0 0 1px rgba(18, 26, 44, .06);
+    overflow: hidden;
+    color: var(--ink);
+  }
+  .panel-head {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    height: 36px;
+    padding: 0 13px;
+    background: var(--ink);
+    color: #fff;
+    font-size: 12px;
+  }
+  .panel-head b { font-weight: 500; padding-bottom: 2px; border-bottom: 2px solid #fff; }
+  .panel-head span { color: rgba(255, 255, 255, .5); }
+  .panel-body { padding: 12px 13px; display: flex; flex-direction: column; gap: 9px; }
+  .msg { max-width: 88%; padding: 7px 10px; border-radius: 10px; font-size: 12px; line-height: 1.65; }
+  .msg.user { align-self: flex-end; background: var(--primary); color: #fff; }
+  .msg.ai { align-self: flex-start; background: #F0F2F7; color: var(--ink); }
+  .msg .ops {
+    margin-top: 5px;
+    display: flex;
+    gap: 9px;
+    font-size: 11px;
+    color: var(--primary);
+  }
+  .panel-input {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-top: 1px solid var(--line);
+    font-size: 12px;
+    color: #9AA1B0;
+  }
+  .panel-input b {
+    margin-left: auto;
+    padding: 4px 12px;
+    background: var(--primary);
+    color: #fff;
+    border-radius: 8px;
+    font-weight: 500;
+  }
+
+  /* 悬浮按钮：浏览器卡右下角外沿 */
+  .fab {
+    position: absolute;
+    right: -14px;
+    bottom: -14px;
+    width: 56px;
+    height: 56px;
+    border-radius: 15px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, .5), 0 0 0 4px rgba(255, 255, 255, .12);
+  }
+  .fab img { width: 100%; height: 100%; border-radius: 15px; display: block; }
+</style>
+</head>
+<body>
+  <div class="brand">
+    <div class="brand-head">
+      <img src="../../assets/offerbuddy-logo-v3-128.png" alt="">
+      <div>
+        <div class="wordmark">OfferBuddy<i>.</i></div>
+        <div class="brand-line"></div>
+      </div>
+    </div>
+    <h1>简历写一次，<br>表单<em>少填很多次</em>。</h1>
+    <p class="sub">识别招聘网页表单，对照你的简历逐项填写。按板块分模块进行，全程在你眼前——填错了可以改，提交永远留给你。</p>
+    <div class="chips">
+      <div class="chip">分模块填写</div>
+      <div class="chip">悬浮简历助手</div>
+      <div class="chip">Key 只存本机</div>
+    </div>
+    <div class="foot">CHROME · MANIFEST V3 · MIT</div>
+  </div>
+
+  <div class="scene">
+    <div class="browser">
+      <div class="browser-bar"><i></i><i></i><i></i><div class="browser-url">jobs.example.com/apply/frontend</div></div>
+      <div class="browser-body">
+        <div class="form-title">高级前端工程师 — 在线申请</div>
+        <div class="form-sub">基本信息</div>
+        <div class="badge"><i></i>填写「基本信息」4/5 · 自我介绍</div>
+
+        <div class="field"><label>姓名 *</label><div class="box">林清</div></div>
+        <div class="field"><label>邮箱 *</label><div class="box">linqing@example.com</div></div>
+        <div class="field doing" style="width:400px">
+          <label>自我介绍</label>
+          <div class="box">三年前端经验，主导过招聘系统与内部工具建设，熟悉 React 与 TypeScript，关注性能与可访问性<span class="caret"></span></div>
+          <span class="tag">GENERATING…</span>
+        </div>
+        <div class="field" style="width:290px"><label>期望薪资</label><div class="box">面议</div></div>
+
+        <div class="panel">
+          <div class="panel-head"><b>助手</b><span>简历</span></div>
+          <div class="panel-body">
+            <div class="msg user">按我的简历写一段自我介绍，100 字以内</div>
+            <div class="msg ai">三年前端经验，主导过招聘系统与内部工具建设，熟悉 React 与 TypeScript……
+              <div class="ops"><span>插入聚焦字段</span><span>复制</span><span>存入补充资料</span></div>
+            </div>
+          </div>
+          <div class="panel-input">问点什么…<b>发送</b></div>
+        </div>
+      </div>
+    </div>
+    <div class="fab"><img src="../../assets/offerbuddy-logo-v3-128.png" alt=""></div>
+  </div>
+</body>
+</html>
