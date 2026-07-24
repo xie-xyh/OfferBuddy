@@ -18,6 +18,11 @@
   --rail-2: #1A2340;
   --rail-text: #8B95AF;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* 圆角语言与悬浮按钮的 logo 芯片一致：控件 10 / 卡片 12 / 面板 16 / 主按钮胶囊 */
+  --r-sm: 8px;
+  --r-md: 10px;
+  --r-lg: 12px;
+  --r-pill: 999px;
 }
 
 * { box-sizing: border-box; }
@@ -65,7 +70,7 @@ button {
   font: inherit;
   cursor: pointer;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--r-md);
   transition: background .15s ease, border-color .15s ease, color .15s ease,
               box-shadow .15s ease, transform .1s ease;
 }
@@ -80,6 +85,7 @@ a:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
 .primary {
   width: 100%;
   padding: 10px 14px;
+  border-radius: var(--r-pill);
   background: var(--ink);
   color: #fff;
   font-weight: 500;
@@ -150,7 +156,7 @@ textarea {
   width: 100%;
   padding: 9px 11px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--r-md);
   background: #FAFBFD;
   color: var(--ink);
   transition: border-color .15s ease, box-shadow .15s ease, background .15s ease;
@@ -177,6 +183,18 @@ body.popup {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+.popup .brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+/* 与页面悬浮按钮同一枚圆角 logo 芯片 */
+.popup .brand-logo {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-md);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .18);
 }
 .popup .footer {
   display: flex;
@@ -228,7 +246,7 @@ body.options { min-height: 100vh; }
 .rail-logo {
   width: 42px;
   height: 42px;
-  border-radius: 11px;
+  border-radius: var(--r-lg);
   box-shadow: 0 4px 14px rgba(0, 0, 0, .35);
 }
 .rail-brand .wordmark { color: #fff; margin-top: 14px; }
@@ -245,7 +263,7 @@ body.options { min-height: 100vh; }
   align-items: center;
   gap: 10px;
   padding: 9px 12px;
-  border-radius: 8px;
+  border-radius: var(--r-md);
   color: var(--rail-text);
   text-decoration: none;
   font-size: 13px;
@@ -336,7 +354,7 @@ body.options { min-height: 100vh; }
   gap: 3px;
   padding: 12px 14px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--r-lg);
   background: var(--surface);
   text-align: left;
 }
@@ -393,7 +411,7 @@ body.options { min-height: 100vh; }
   gap: 10px;
   padding: 10px 12px;
   border: 1px dashed var(--jade);
-  border-radius: 10px;
+  border-radius: var(--r-lg);
   background: var(--jade-soft);
 }
 .import-bar[hidden] { display: none; }
@@ -414,7 +432,7 @@ body.options { min-height: 100vh; }
   overflow-y: auto;
   padding: 14px 18px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--r-md);
   background: #FAFBFD;
   font-size: 13.5px;
   line-height: 1.7;
@@ -464,7 +482,7 @@ body.options { min-height: 100vh; }
   justify-content: center;
   padding: 24px;
   border: 1px dashed var(--line-strong);
-  border-radius: 8px;
+  border-radius: var(--r-md);
   color: var(--muted);
   font-size: 13px;
   text-align: center;
@@ -556,7 +574,7 @@ body.options { min-height: 100vh; }
   .rail-brand .wordmark { margin-top: 0; }
   .rail-brand { display: flex; align-items: center; gap: 12px; }
   .rail-brand .brand-line { display: none; }
-  .rail-logo { width: 30px; height: 30px; border-radius: 8px; }
+  .rail-logo { width: 30px; height: 30px; border-radius: var(--r-md); }
   .rail-nav { margin-top: 0; flex-direction: row; }
   .rail-foot { display: none; }
   .content { margin-left: 0; padding: 20px 16px 110px; }

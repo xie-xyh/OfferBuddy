@@ -29,7 +29,8 @@ demo/form.html       本地演示表单
 
 ## 提交与版本
 
-- 提交信息用中文，前缀遵循 `feat: / fix: / docs: / chore: / test:`。
+- **每次修改完成后必须立即用中文提交 commit**，不允许把改动留在工作区不提交；提交信息前缀遵循 `feat: / fix: / docs: / chore: / test:`。
+- `git push`、`git rebase` 等影响远端的操作，需用户明确同意后再执行。
 - 用户可见改动同步更新 `manifest.json` 版本号（feat→minor、fix→patch）与 README 顶部版本徽章。
 - 模型列表更新必须来自官方文档或 API 实测，禁止凭印象填写。
 
