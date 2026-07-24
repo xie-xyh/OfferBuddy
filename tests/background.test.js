@@ -21,3 +21,17 @@ test('请求超时足够覆盖长简历解析（>= 90s）', () => {
   assert.ok(m, '未找到 REQUEST_TIMEOUT_MS');
   assert.ok(Number(m[1]) >= 90000, `超时 ${m[1]}ms 太短`);
 });
+
+test('页面助手为流式通道（CHAT_STREAM Port + SSE）', () => {
+  assert.match(src, /onConnect/, '缺少 Port 长连接监听');
+  assert.match(src, /CHAT_STREAM/, '缺少 CHAT_STREAM 通道');
+  assert.match(src, /stream:\s*true/, '未开启 stream 流式请求');
+  assert.match(src, /parseSseDataLine/, '缺少 SSE 行解析');
+  assert.match(src, /text\/event-stream/, '缺少非流式响应的降级处理');
+  assert.match(src, /AGENT_PROMPT/, '缺少助手系统 prompt');
+});
+
+test('generateFill 经 buildFillUserMessage 拼装（含补充资料依据）', () => {
+  assert.match(src, /buildFillUserMessage/, 'generateFill 未使用 buildFillUserMessage');
+  assert.match(src, /profileNotes/, '未读取/传递 profileNotes 补充资料');
+});

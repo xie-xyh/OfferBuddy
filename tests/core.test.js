@@ -95,6 +95,123 @@ test('assignEntryNumbers: 无 group 不参与编号', () => {
   assert.equal(fields[1].entry, undefined);
 });
 
+/* ---------- chunkFieldsByGroup ---------- */
+
+test('chunkFieldsByGroup: 同 group 连续成批，group 变化切段', () => {
+  const fields = [
+    { index: 0, group: '', label: '姓名' },
+    { index: 1, group: '', label: '电话' },
+    { index: 2, group: '教育经历', label: '学校名称' },
+    { index: 3, group: '教育经历', label: '专业' },
+    { index: 4, group: '项目经验', label: '项目名称' },
+  ];
+  const batches = OB.chunkFieldsByGroup(fields);
+  assert.equal(batches.length, 3);
+  assert.deepEqual(batches.map(b => b.map(f => f.index)), [[0, 1], [2, 3], [4]]);
+});
+
+test('chunkFieldsByGroup: group 相同但不连续应分开', () => {
+  const fields = [
+    { index: 0, group: '教育经历', label: '学校名称' },
+    { index: 1, group: '项目经验', label: '项目名称' },
+    { index: 2, group: '教育经历', label: '专业' },
+  ];
+  const batches = OB.chunkFieldsByGroup(fields);
+  assert.deepEqual(batches.map(b => b.map(f => f.index)), [[0], [1], [2]]);
+});
+
+test('chunkFieldsByGroup: 超 maxSize 的批按顺序再切', () => {
+  const fields = Array.from({ length: 7 }, (_, i) => ({ index: i, group: '工作经历', label: `字段${i}` }));
+  const batches = OB.chunkFieldsByGroup(fields, 3);
+  assert.deepEqual(batches.map(b => b.map(f => f.index)), [[0, 1, 2], [3, 4, 5], [6]]);
+});
+
+test('chunkFieldsByGroup: 保留字段引用与原始 index，空输入返回空数组', () => {
+  const fields = [{ index: 9, group: '', label: '姓名' }];
+  const batches = OB.chunkFieldsByGroup(fields);
+  assert.equal(batches[0][0], fields[0]);
+  assert.equal(batches[0][0].index, 9);
+  assert.deepEqual(OB.chunkFieldsByGroup([]), []);
+});
+
+/* ---------- isResumeFabEnabled ---------- */
+
+test('isResumeFabEnabled: 默认开启，仅显式 false 关闭', () => {
+  assert.equal(OB.isResumeFabEnabled(undefined), true);
+  assert.equal(OB.isResumeFabEnabled(null), true);
+  assert.equal(OB.isResumeFabEnabled(true), true);
+  assert.equal(OB.isResumeFabEnabled(false), false);
+});
+
+/* ---------- clampFabPos ---------- */
+
+test('clampFabPos: 视口内保留原值并取整', () => {
+  assert.deepEqual(OB.clampFabPos(100.4, 200.6, 800, 600), { x: 100, y: 201 });
+});
+
+test('clampFabPos: 越界钳回视口内（含负值与非法值）', () => {
+  assert.deepEqual(OB.clampFabPos(-50, 9999, 800, 600), { x: 4, y: 556 });
+  assert.deepEqual(OB.clampFabPos(9999, -50, 800, 600), { x: 756, y: 4 });
+  assert.deepEqual(OB.clampFabPos(undefined, null, 800, 600), { x: 4, y: 4 });
+});
+
+/* ---------- buildFillUserMessage ---------- */
+
+test('buildFillUserMessage: 补充资料出现在简历之后、字段 JSON 之前', () => {
+  const msg = OB.buildFillUserMessage({
+    title: '投递页', url: 'https://x.com', resumeMd: '# 简历',
+    profileNotes: '自我介绍成稿…', extraInstructions: '薪资面议', fieldsJson: '{"0":"姓名"}',
+  });
+  const iResume = msg.indexOf('【我的简历 Markdown】');
+  const iNotes = msg.indexOf('【补充资料】');
+  const iExtra = msg.indexOf('【附加填写指令】');
+  const iFields = msg.indexOf('【网页表单字段 JSON】');
+  assert.ok(iResume > -1 && iNotes > iResume && iExtra > iNotes && iFields > iExtra);
+  assert.match(msg, /自我介绍成稿…/);
+  assert.match(msg, /薪资面议/);
+});
+
+test('buildFillUserMessage: 空的可选段落整体省略', () => {
+  const msg = OB.buildFillUserMessage({ resumeMd: '# 简历', fieldsJson: '{}' });
+  assert.ok(!msg.includes('【补充资料】'));
+  assert.ok(!msg.includes('【附加填写指令】'));
+  assert.match(msg, /请返回 JSON/);
+  // 空白内容的 profileNotes 同样省略
+  const msg2 = OB.buildFillUserMessage({ resumeMd: '# 简历', profileNotes: '   ', fieldsJson: '{}' });
+  assert.ok(!msg2.includes('【补充资料】'));
+});
+
+/* ---------- buildChatUserMessage ---------- */
+
+test('buildChatUserMessage: 含补充资料与对话记录，历史截最近 20 条', () => {
+  const history = Array.from({ length: 24 }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', content: `消息${i}` }));
+  const msg = OB.buildChatUserMessage({
+    title: '投递页', url: 'https://x.com', resumeMd: '# 简历',
+    profileNotes: '游戏经历成稿', extraInstructions: '', history,
+  });
+  assert.match(msg, /【补充资料】\n游戏经历成稿/);
+  assert.ok(!msg.includes('【附加填写指令】'));
+  assert.ok(!/：消息3\n/.test(msg), '历史应只保留最近 20 条（消息0-3 被丢弃）');
+  assert.match(msg, /我：消息4\n/);
+  assert.match(msg, /我：消息22/);
+  assert.match(msg, /助手：消息23/);
+  assert.match(msg, /请回复对话记录中的最后一条消息。/);
+});
+
+/* ---------- parseSseDataLine ---------- */
+
+test('parseSseDataLine: 增量文本 / DONE / 非数据行', () => {
+  assert.deepEqual(OB.parseSseDataLine('data: {"choices":[{"delta":{"content":"你好"}}]}'), { delta: '你好' });
+  assert.deepEqual(OB.parseSseDataLine('data: [DONE]'), { done: true });
+  assert.equal(OB.parseSseDataLine(': ping'), null);
+  assert.equal(OB.parseSseDataLine(''), null);
+});
+
+test('parseSseDataLine: 无 content 的分片与坏 JSON 返回 null', () => {
+  assert.equal(OB.parseSseDataLine('data: {"choices":[{"delta":{"role":"assistant"}}]}'), null);
+  assert.equal(OB.parseSseDataLine('data: {bad json'), null);
+});
+
 /* ---------- isAddButtonText ---------- */
 
 test('isAddButtonText: 识别各类添加按钮', () => {

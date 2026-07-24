@@ -195,6 +195,20 @@ body.popup {
 }
 .popup .check input { accent-color: var(--ink); margin: 0; }
 
+.options .check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--muted);
+  cursor: pointer;
+  user-select: none;
+}
+.options .check input { accent-color: var(--ink); margin: 0; }
+
+.options .panel textarea + textarea { margin-top: 10px; }
+
 /* ---------- options：侧栏 + 双栏内容 ---------- */
 
 body.options { min-height: 100vh; }

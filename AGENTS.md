@@ -18,6 +18,7 @@
 manifest.json        MV3 清单
 background.js        Service Worker（importScripts shared/core.js）
 content.js           页面注入（popup 注入时先注入 shared/core.js）
+resume-fab.js        悬浮简历按钮（manifest 常驻注入，先于它注入 shared/core.js）
 popup.* / options.*  弹窗 / 设置页（options.html 需引入 shared 两个模块）
 shared/core.js       纯逻辑（UMD）
 shared/providers.js  厂商预设（UMD；模型列表变更需注明核实日期与来源）

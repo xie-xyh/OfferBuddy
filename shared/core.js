@@ -83,6 +83,29 @@
     return fields;
   }
 
+  /* 分模块切批：连续同 group 字段为一批；连续无 group 字段合为一批（多为基本信息区）；
+     超 maxSize 的批按顺序再切。返回字段引用的二维数组，保留原始 index，不做拷贝。 */
+  function chunkFieldsByGroup(fields, maxSize = 30) {
+    const runs = [];
+    let cur = [];
+    let curGroup = null;
+    for (const f of fields || []) {
+      const g = f.group || null;
+      if (cur.length && g !== curGroup) {
+        runs.push(cur);
+        cur = [];
+      }
+      cur.push(f);
+      curGroup = g;
+    }
+    if (cur.length) runs.push(cur);
+    const out = [];
+    for (const run of runs) {
+      for (let i = 0; i < run.length; i += maxSize) out.push(run.slice(i, i + maxSize));
+    }
+    return out;
+  }
+
   /* 从模型输出中提取首个 JSON 对象；非对象（数组/标量/垃圾文本）返回 null */
   function parseJsonObject(text) {
     try {
@@ -97,6 +120,76 @@
       } catch { /* 放弃 */ }
     }
     return null;
+  }
+
+  /* 悬浮简历按钮开关：未设置过（undefined）默认开启，仅显式 false 关闭 */
+  const isResumeFabEnabled = v => v !== false;
+
+  /* 悬浮按钮位置钳制：始终留在视口内（size 为按钮边长，margin 为最小边距） */
+  function clampFabPos(x, y, vw, vh, size = 40, margin = 4) {
+    const cx = Math.min(Math.max(Number(x) || 0, margin), Math.max(margin, vw - size - margin));
+    const cy = Math.min(Math.max(Number(y) || 0, margin), Math.max(margin, vh - size - margin));
+    return { x: Math.round(cx), y: Math.round(cy) };
+  }
+
+  /* 拼装 GENERATE_FILL 的 userMessage：简历 + 可选补充资料 + 可选附加指令 + 字段 JSON。
+     profileNotes 是用户确认过的简历外成稿（自我介绍/游戏经历等），与简历同为填写依据；
+     空段落整体省略，与原先 hand-rolled 拼装的结果保持一致。 */
+  function buildFillUserMessage({ title, url, resumeMd, extraInstructions, profileNotes, fieldsJson } = {}) {
+    const extra = (extraInstructions || '').trim();
+    const notes = (profileNotes || '').trim();
+    return [
+      `【目标网页】${title || ''}（${url || ''}）`,
+      '',
+      '【我的简历 Markdown】',
+      resumeMd || '',
+      '',
+      notes ? `【补充资料】（用户确认的简历外成稿，与简历同为填写依据）\n${notes}\n` : '',
+      extra ? `【附加填写指令】\n${extra}\n` : '',
+      '【网页表单字段 JSON】',
+      fieldsJson || '',
+      '',
+      '请返回 JSON：{ "字段序号": "要填写的值" }',
+    ].filter(line => line !== '').join('\n');
+  }
+
+  /* 拼装 CHAT_STREAM 的 userMessage：简历 + 可选补充资料/附加指令 + 最近对话记录。
+     对话历史截最近 20 条（约 10 轮）、单条截 4000 字，防止 token 膨胀。 */
+  function buildChatUserMessage({ title, url, resumeMd, profileNotes, extraInstructions, history } = {}) {
+    const notes = (profileNotes || '').trim();
+    const extra = (extraInstructions || '').trim();
+    const lines = (Array.isArray(history) ? history : [])
+      .slice(-20)
+      .map(m => `${m && m.role === 'user' ? '我' : '助手'}：${String(m && m.content || '').slice(0, 4000)}`);
+    return [
+      `【当前网页】${title || ''}（${url || ''}）`,
+      '',
+      '【我的简历 Markdown】',
+      resumeMd || '',
+      '',
+      notes ? `【补充资料】\n${notes}\n` : '',
+      extra ? `【附加填写指令】\n${extra}\n` : '',
+      '【对话记录】',
+      ...lines,
+      '',
+      '请回复对话记录中的最后一条消息。',
+    ].filter(line => line !== '').join('\n');
+  }
+
+  /* 解析一行 SSE 数据（OpenAI 兼容流式返回）。
+     返回 { delta: string }（增量文本，可为空串）| { done: true } | null（非数据行/无法解析） */
+  function parseSseDataLine(line) {
+    const l = String(line || '').trim();
+    if (!l.startsWith('data:')) return null;
+    const data = l.slice(5).trim();
+    if (data === '[DONE]') return { done: true };
+    try {
+      const json = JSON.parse(data);
+      const delta = json?.choices?.[0]?.delta?.content;
+      return typeof delta === 'string' ? { delta } : null;
+    } catch {
+      return null;
+    }
   }
 
   /* 已下架/更名的旧模型 ID → 新 ID */
@@ -131,6 +224,12 @@
     normalizeDateValue,
     validateValue,
     assignEntryNumbers,
+    chunkFieldsByGroup,
+    isResumeFabEnabled,
+    clampFabPos,
+    buildFillUserMessage,
+    buildChatUserMessage,
+    parseSseDataLine,
     parseJsonObject,
     LEGACY_MODEL_MAP,
     resolveModel,

@@ -2,6 +2,7 @@
 
 const fillBtn = document.getElementById('fill');
 const statusEl = document.getElementById('status');
+const $ = id => document.getElementById(id);
 
 document.getElementById('open-options').addEventListener('click', () => {
   chrome.runtime.openOptionsPage();
@@ -42,6 +43,7 @@ function handleResult(resp) {
     if (resp.existing) parts.push(`${resp.existing} 个已有内容未动`);
     if (resp.requiredEmpty) parts.push(`${resp.requiredEmpty} 个必填待补（页面已标黄）`);
     if (resp.skipped && resp.skipped.length) parts.push(`跳过：${resp.skipped.join('、')}`);
+    if (resp.failedModules && resp.failedModules.length) parts.push(`生成失败：${resp.failedModules.join('、')}（可重试）`);
     setStatus('success', parts.join('；'));
     return;
   }
@@ -70,9 +72,24 @@ function handleResult(resp) {
 
 /* 打开 popup 时先检查配置，缺什么提示什么（与 background.js 的读取逻辑一致：按厂商取 Key） */
 (async () => {
-  const cfg = await chrome.storage.local.get(['provider', 'apiKeys', 'apiKey', 'resumeMd']);
+  const cfg = await chrome.storage.local.get(['provider', 'apiKeys', 'apiKey', 'resumeMd', 'showResumeFab']);
   const provider = cfg.provider || 'deepseek';
   const apiKey = (cfg.apiKeys && cfg.apiKeys[provider]) || cfg.apiKey || '';
   if (!apiKey) setStatus('error', '尚未配置 API Key，请先打开设置');
   else if (!cfg.resumeMd || !cfg.resumeMd.trim()) setStatus('error', '尚未填写简历，请先打开设置');
+  $('show-fab').checked = globalThis.OB.isResumeFabEnabled(cfg.showResumeFab);
 })();
+
+/* 悬浮简历按钮开关：即改即存（popup 无保存按钮），页面端靠 storage.onChanged 实时显隐。
+   打开时额外向当前页补注入一次脚本——已注入过的页面靠防重入跳过，
+   未注入的页面（如扩展重载前打开的）可立即出现按钮，无需刷新。 */
+$('show-fab').addEventListener('change', async e => {
+  await chrome.storage.local.set({ showResumeFab: e.target.checked });
+  if (!e.target.checked) return;
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (tab?.id && /^https?:/.test(tab.url || '')) {
+      await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['shared/core.js', 'resume-fab.js'] });
+    }
+  } catch { /* 当前页不可注入则等下次加载 */ }
+});

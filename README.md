@@ -10,7 +10,7 @@
   </p>
   <p>
     <img src="https://img.shields.io/badge/Chrome-Manifest_V3-4285F4?logo=googlechrome&logoColor=white" alt="Chrome Manifest V3" />
-    <img src="https://img.shields.io/badge/version-0.5.4-0E8A66" alt="version 0.5.4" />
+    <img src="https://img.shields.io/badge/version-0.9.3-0E8A66" alt="version 0.9.3" />
     <img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License" />
   </p>
 </div>
@@ -62,6 +62,10 @@ Key 只保存在 `chrome.storage.local`。不同厂商的 Key 分开存储，切
 ### 4. 打开岗位页面，开始填写
 
 打开投递页面，点击扩展图标，再点「自动填写本页」。OfferBuddy 会滚动到正在处理的字段，填好的内容会出现绿色描边。
+
+页面右下角还有一个悬浮按钮，随时点开就能查看、编辑或复制自己的简历 Markdown，保存后下次填写直接生效；不需要时可在设置的「填写偏好」里关掉。
+
+悬浮面板里还有一个「助手」tab：表单遇到简历里没有现成答案的内容（自我介绍、游戏经历、开放性问答），可以直接对话让它按简历代写，成稿一键插入聚焦的表单字段，或存入「补充资料」让之后的自动填写把它当作依据。代写创作的内容会单独标注，确认后再使用。
 
 你只需要在最后核对一遍。如果表单分成多页，进入下一页后再点一次即可。
 

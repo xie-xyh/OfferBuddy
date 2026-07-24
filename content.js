@@ -1,8 +1,9 @@
 /* OfferBuddy — 内容脚本
    由 popup 通过 chrome.scripting.executeScript 按需注入（先于它注入 shared/core.js）：
    识别字段（原生控件 + contenteditable 富文本 + 伪下拉，含分组与第几段经历）
-   → 规划并点击「添加」→ 调大模型 → 本地校验 → 逐个可见地回填 → 必填缺漏标黄。
-   纯逻辑（校验/匹配/分组编号等）在 shared/core.js，本文件只做 DOM 交互。 */
+   → 规划并点击「添加」→ 按模块分批调大模型（一批生成完立即回填，再处理下一批）
+   → 本地校验 → 逐个可见地回填 → 必填缺漏标黄。
+   纯逻辑（校验/匹配/分组编号/切批等）在 shared/core.js，本文件只做 DOM 交互。 */
 
 (() => {
   if (window.__offerBuddyLoaded) return;
@@ -155,7 +156,25 @@
 
   function closeDropdown() {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true }));
+    /* 各组件库判定「点击外部」所监听的事件不尽相同（pointerdown/mousedown/click…），一次发全 */
+    if (document.body) {
+      for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
+        const Ev = type.startsWith('pointer') && typeof PointerEvent !== 'undefined' ? PointerEvent : MouseEvent;
+        document.body.dispatchEvent(new Ev(type, { bubbles: true, cancelable: true }));
+      }
+    }
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  }
+
+  /* 关闭后验证我们打开的那个面板确实消失；仍开着则再点一次触发器 toggle（有的库只认触发器点击） */
+  async function ensureDropdownClosed(host, panel) {
+    closeDropdown();
+    await sleep(200);
+    if (!panel || !panel.isConnected || !isVisible(panel)) return;
+    if (host) {
+      host.click();
+      await sleep(200);
+    }
   }
 
   function readDropdownOptions(panel) {
@@ -172,8 +191,7 @@
     const panel = await openDropdown(el.__host || el);
     if (!panel) return [];
     const opts = readDropdownOptions(panel).map(o => o.text);
-    closeDropdown();
-    await sleep(200);
+    await ensureDropdownClosed(el.__host || el, panel);
     return opts;
   }
 
@@ -219,7 +237,9 @@
       });
     const richEls = [...document.querySelectorAll('[contenteditable="true"], [contenteditable=""]')]
       .filter(el => isVisible(el) && !el.closest('input,textarea'));
-    const fakeEls = findFakeSelects();
+    /* 可编辑 combobox（role=combobox 的 input）已在原生控件里，剔除避免重复采集导致
+       同一字段被填两次（文本填入 + 伪下拉点选），且点选路径会留下不收起的面板 */
+    const fakeEls = findFakeSelects().filter(el => !nativeEls.includes(el));
 
     const els = [...nativeEls, ...richEls, ...fakeEls].slice(0, MAX_FIELDS);
 
@@ -333,16 +353,18 @@
   }
 
   async function fillFakeSelect(el, value) {
-    const panel = await openDropdown(el.__host || el);
+    const host = el.__host || el;
+    const panel = await openDropdown(host);
     if (!panel) return false;
     const opts = readDropdownOptions(panel);
     const match = matchOption(opts, value);
     if (!match) {
-      closeDropdown();
+      await ensureDropdownClosed(host, panel);
       return false;
     }
     match.el.click();
     await sleep(150);
+    await ensureDropdownClosed(host, panel); // 兜底收回面板：多选/点选项不自动关面板的组件库
     return true;
   }
 
@@ -464,60 +486,77 @@
       }
     }
 
-    /* 2) 大模型生成填写值 */
-    setBadge('生成填写内容…');
-    const resp = await chrome.runtime.sendMessage({
-      type: 'GENERATE_FILL',
-      url: location.href,
-      title: document.title,
-      fields,
-    });
-    if (!resp || !resp.ok) {
-      setBadge('生成失败', 'error');
-      setTimeout(hideBadge, 5000);
-      return resp || { ok: false, error: 'NO_RESPONSE' };
-    }
-
-    /* 3) 逐个可见地回填：滚动到字段 → 蓝色脉冲 → 填入 → 绿色描边 */
-    const values = resp.values || {};
-    const toFill = fields
-      .map((field, i) => ({ field, el: els[i], raw: values[String(field.index)] }))
-      .filter(x => x.raw != null && String(x.raw).trim() !== '');
+    /* 2) 按模块分批：每批一次大模型调用，生成完立即回填，再处理下一批。
+       批内字段少、语义集中，降低跨模块张冠李戴的概率；单批失败不影响其他模块。 */
+    const batches = OB.chunkFieldsByGroup(fields);
+    const elOf = new Map(fields.map((f, i) => [f, els[i]]));
     let filled = 0;
     let existing = 0;
     const skipped = [];
-    let k = 0;
-    for (const { field, el, raw } of toFill) {
-      const label = field.label || field.name || field.placeholder || `字段 ${field.index}`;
-      if (!el.isConnected) { skipped.push(label); continue; }
-      if (!refill && hasExistingValue(el, field)) { existing++; continue; }
-      k++;
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      el.classList.remove('ob-filled');
-      el.classList.add('ob-filling');
-      setBadge(`填写 ${k}/${toFill.length} · ${label}`);
-      await sleep(FILL_DELAY_MS);
+    const failedModules = [];
 
-      const v = validateValue(field, raw);
-      if (v == null) {
-        el.classList.remove('ob-filling');
-        el.classList.add('ob-warn');
-        skipped.push(`${label}（值不合法）`);
+    for (let b = 0; b < batches.length; b++) {
+      const batch = batches[b];
+      const moduleName = (batch.find(f => f.group) || {}).group || '基本信息';
+      setBadge(`生成「${moduleName}」(${b + 1}/${batches.length})…`);
+      const resp = await chrome.runtime.sendMessage({
+        type: 'GENERATE_FILL',
+        url: location.href,
+        title: document.title,
+        fields: batch,
+      });
+      if (!resp || !resp.ok) {
+        /* 配置类错误每批都会同样失败，直接中断；其余记为失败模块，继续下一批 */
+        if (!resp || resp.error === 'NO_API_KEY' || resp.error === 'NO_RESUME') {
+          setBadge('生成失败', 'error');
+          setTimeout(hideBadge, 5000);
+          return resp || { ok: false, error: 'NO_RESPONSE' };
+        }
+        failedModules.push(moduleName);
         continue;
       }
-      const ok = await fillOne(el, field, v);
-      if (ok) {
-        filled++;
-        el.classList.remove('ob-filling');
-        el.classList.add('ob-filled');
-      } else {
-        el.classList.remove('ob-filling');
-        skipped.push(label);
+
+      /* 3) 批内逐个可见地回填：滚动到字段 → 蓝色脉冲 → 填入 → 绿色描边 */
+      const values = resp.values || {};
+      const toFill = batch
+        .map(field => ({ field, el: elOf.get(field), raw: values[String(field.index)] }))
+        .filter(x => x.el && x.raw != null && String(x.raw).trim() !== '');
+      let k = 0;
+      for (const { field, el, raw } of toFill) {
+        const label = field.label || field.name || field.placeholder || `字段 ${field.index}`;
+        if (!el.isConnected) { skipped.push(label); continue; }
+        if (!refill && hasExistingValue(el, field)) { existing++; continue; }
+        k++;
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el.classList.remove('ob-filled');
+        el.classList.add('ob-filling');
+        setBadge(`填写「${moduleName}」${k}/${toFill.length} · ${label}`);
+        await sleep(FILL_DELAY_MS);
+
+        const v = validateValue(field, raw);
+        if (v == null) {
+          el.classList.remove('ob-filling');
+          el.classList.add('ob-warn');
+          skipped.push(`${label}（值不合法）`);
+          continue;
+        }
+        const ok = await fillOne(el, field, v);
+        if (ok) {
+          filled++;
+          el.classList.remove('ob-filling');
+          el.classList.add('ob-filled');
+        } else {
+          el.classList.remove('ob-filling');
+          skipped.push(label);
+        }
+        await sleep(60);
       }
-      await sleep(60);
     }
 
-    /* 4) 收尾：必填但仍空的字段标黄提醒 */
+    /* 4) 收尾前兜底：可编辑 combobox 输入等路径可能留下未收起的面板 */
+    closeDropdown();
+
+    /* 5) 收尾：必填但仍空的字段标黄提醒 */
     let requiredEmpty = 0;
     fields.forEach((field, i) => {
       if (!field.required) return;
@@ -538,9 +577,9 @@
       }
     });
 
-    setBadge(`已填 ${filled} 项${requiredEmpty ? ` · ${requiredEmpty} 个必填待补` : ''}`, 'done');
+    setBadge(`已填 ${filled} 项${requiredEmpty ? ` · ${requiredEmpty} 个必填待补` : ''}${failedModules.length ? ` · ${failedModules.length} 个模块生成失败` : ''}`, failedModules.length ? 'error' : 'done');
     setTimeout(hideBadge, 8000);
-    return { ok: true, filled, total: fields.length, skipped, existing, requiredEmpty };
+    return { ok: true, filled, total: fields.length, skipped, existing, requiredEmpty, failedModules };
   }
 
   chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
