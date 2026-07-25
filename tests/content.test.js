@@ -23,6 +23,12 @@ test('同一页面重复触发填写有 BUSY 防护', () => {
   assert.match(src, /BUSY/, '缺少 BUSY 返回');
 });
 
+test('伪下拉选项按模块懒读取（填写前不做全量预读）', () => {
+  assert.match(src, /下拉选项/, '缺少懒读取分支');
+  const collect = src.slice(src.indexOf('async function collectFields'), src.indexOf('async function collectFields') + 1200);
+  assert.ok(!/snapshotOptions/.test(collect), 'collectFields 不应再预读全部下拉选项');
+});
+
 test('中断结果带有 aborted 标记供 popup 展示', () => {
   assert.match(src, /aborted:\s*true/, '中断结果缺少 aborted 标记');
 });

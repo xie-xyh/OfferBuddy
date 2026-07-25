@@ -243,12 +243,8 @@
 
     const els = [...nativeEls, ...richEls, ...fakeEls].slice(0, MAX_FIELDS);
 
-    // 逐个打开伪下拉快照选项（填表前需要把选项给大模型）
-    for (const el of fakeEls) {
-      if (!els.includes(el)) break;
-      el.__options = await snapshotOptions(el).catch(() => []);
-    }
-
+    /* 伪下拉选项不在此预先快照：逐个打开/关闭下拉很耗时（尤其面板不收起的站点），
+       改为各模块生成前懒读取（见 startFill 批循环），让首次大模型调用尽早发出 */
     const fields = els.map((el, index) => buildDescriptor(el, index));
     assignEntryNumbers(fields);
     return { els, fields };
@@ -562,6 +558,18 @@
         if (await waitIfPaused()) throw { __aborted: true };
         const batch = batches[b];
         const moduleName = (batch.find(f => f.group) || {}).group || '基本信息';
+
+        /* 懒读取本批伪下拉的选项：只在该模块生成前打开一次，免去填写前的全量预读 */
+        for (const field of batch) {
+          if (field.type !== 'fakeselect') continue;
+          const el = elOf.get(field);
+          if (!el || el.__options) continue;
+          setBadge(`读取「${moduleName}」下拉选项…`);
+          el.__options = await snapshotOptions(el).catch(() => []);
+          field.options = el.__options.slice(0, 60);
+        }
+        if (await waitIfPaused()) throw { __aborted: true };
+
         setBadge(`生成「${moduleName}」(${b + 1}/${batches.length})…`);
         const resp = await chrome.runtime.sendMessage({
           type: 'GENERATE_FILL',
