@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>OfferBuddy — 设置</title>
+  <link rel="stylesheet" href="../../styles.css">
+</head>
+<body class="options">
+  <aside class="rail">
+    <div class="rail-brand">
+      <img class="rail-logo" src="../../assets/offerbuddy-logo-v3-48.png" alt="">
+      <div class="wordmark">OfferBuddy<span class="dot">.</span></div>
+      <div class="brand-line"><span></span></div>
+    </div>
+    <nav class="rail-nav">
+      <a href="#sec-api" class="active">API</a>
+      <a href="#sec-resume">简历</a>
+      <a href="#sec-pref">填写偏好</a>
+    </nav>
+    <div class="rail-foot" id="ver"></div>
+  </aside>
+
+  <main class="content">
+    <div class="content-inner">
+      <div class="col-main">
+        <section id="sec-api" class="panel">
+          <header class="panel-head"><span class="panel-index">01</span><h2>API</h2></header>
+          <div id="provider-grid" class="provider-grid"></div>
+          <div class="fields">
+            <label class="field">
+              <span>Key</span>
+              <div class="key-row">
+                <input id="api-key" type="password" placeholder="sk-..." autocomplete="off">
+                <button id="toggle-key" type="button" class="secondary">显示</button>
+              </div>
+              <span class="hint">仅存本机，按厂商分开保存</span>
+            </label>
+            <div class="field-duo">
+              <label class="field">
+                <span>Base URL</span>
+                <input id="base-url" type="text">
+              </label>
+              <label class="field">
+                <span>模型</span>
+                <select id="model"></select>
+                <input id="model-custom" type="text" placeholder="输入模型名" style="display:none">
+              </label>
+            </div>
+            <div class="row">
+              <button id="test" type="button" class="secondary">测试并保存</button>
+              <span id="test-status" class="status"></span>
+            </div>
+          </div>
+        </section>
+
+        <section id="sec-resume" class="panel">
+          <header class="panel-head">
+            <span class="panel-index">02</span><h2>简历</h2>
+            <button id="resume-toggle" type="button" class="secondary panel-action">编辑</button>
+          </header>
+          <div id="resume-view-wrap">
+            <div id="resume-view" class="md-view"></div>
+            <div id="resume-empty" class="resume-empty" hidden>暂无内容，点右上角「编辑」粘贴 Markdown，或「上传文件解析」导入</div>
+          </div>
+          <div id="resume-edit" hidden>
+            <div class="ta-wrap">
+              <textarea id="resume-md" rows="20" spellcheck="false" placeholder="Markdown 格式"></textarea>
+              <span class="ta-count" id="resume-count"></span>
+            </div>
+            <div class="row">
+              <button id="upload-resume" type="button" class="secondary">上传文件解析</button>
+              <input id="resume-file" type="file" accept=".pdf,.docx,.md,.txt" hidden>
+              <span id="upload-status" class="status"></span>
+            </div>
+            <div class="import-bar" id="import-bar" hidden>
+              <span class="import-text" id="import-text"></span>
+              <button id="import-overwrite" type="button" class="secondary">覆盖现有</button>
+              <button id="import-append" type="button" class="secondary">追加到末尾</button>
+              <button id="import-cancel" type="button" class="link-btn">取消</button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="col-side">
+        <aside class="panel overview">
+          <header class="panel-head"><h2>概览</h2></header>
+          <dl class="ov-list">
+            <div class="ov-row"><dt>厂商</dt><dd id="ov-provider">—</dd></div>
+            <div class="ov-row"><dt>模型</dt><dd id="ov-model">—</dd></div>
+            <div class="ov-row"><dt>Key</dt><dd id="ov-key">—</dd></div>
+            <div class="ov-row"><dt>简历</dt><dd id="ov-resume">—</dd></div>
+          </dl>
+          <div class="ov-bar"><span id="ov-bar-fill"></span></div>
+        </aside>
+
+        <section id="sec-pref" class="panel">
+          <header class="panel-head"><span class="panel-index">03</span><h2>填写偏好</h2></header>
+          <textarea id="extra-instructions" rows="4" spellcheck="false" placeholder="可选，如：期望薪资填「面议」"></textarea>
+          <textarea id="profile-notes" rows="6" spellcheck="false" placeholder="补充资料（可选）：简历之外的内容，如自我介绍、游戏经历。可由页面「助手」对话生成后一键存入，自动填写时与简历同为依据"></textarea>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <div class="save-bar">
+    <div class="save-bar-inner">
+      <span id="save-status" class="status"></span>
+      <button id="save" type="button" class="primary">保存</button>
+    </div>
+  </div>
+
+  <script src="../../vendor/pdf.min.js"></script>
+  <script src="../../vendor/pdf.worker.min.js"></script>
+  <script src="../../vendor/mammoth.browser.min.js"></script>
+  <script src="../../vendor/marked.umd.js"></script>
+  <script src="../../vendor/purify.min.js"></script>
+  <script src="../../shared/core.js"></script>
+  <script src="../../shared/providers.js"></script>
+  <script src="chrome-stub.js"></script>
+  <script src="../../options.js"></script>
+</body>
+</html>
