@@ -1,7 +1,7 @@
 <div align="center">
   <img src="docs/images/logo-rounded.png" alt="OfferBuddy" width="88" />
   <h1>OfferBuddy</h1>
-  <p>简历写一次，表单少填很多次。</p>
+  <p>表单少填很多次，Offer 多拿好几个。</p>
   <p>
     <a href="#-快速开始">快速开始</a> ·
     <a href="#-支持范围">支持范围</a> ·
