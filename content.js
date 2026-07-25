@@ -254,9 +254,11 @@
     return { els, fields };
   }
 
-  /* ---------- 页面上的状态徽标 ---------- */
+  /* ---------- 页面上的状态徽标（填写期间含 暂停/继续/中断 控件） ---------- */
 
   let badgeEl = null;
+  let badgeCtlWrap = null;
+  let pauseBtnEl = null;
 
   function ensureBadge() {
     if (badgeEl && badgeEl.isConnected) return badgeEl;
@@ -278,11 +280,45 @@
       'position:fixed', 'top:16px', 'right:16px', 'z-index:2147483647',
       'background:#1C2536', 'color:#fff', 'padding:9px 13px', 'border-radius:10px',
       'font:13px/1.5 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif',
-      'box-shadow:0 6px 20px rgba(0,0,0,.28)', 'max-width:300px',
+      'box-shadow:0 6px 20px rgba(0,0,0,.28)', 'max-width:340px',
       'display:flex', 'align-items:center', 'gap:8px', 'transition:opacity .35s',
     ].join(';');
+    badgeCtlWrap = buildBadgeControls();
     document.documentElement.appendChild(badgeEl);
     return badgeEl;
+  }
+
+  function buildBadgeControls() {
+    const wrap = document.createElement('span');
+    wrap.style.cssText = 'display:none;align-items:center;gap:6px;margin-left:2px;flex:none';
+    const mk = label => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      b.style.cssText = 'border:1px solid rgba(255,255,255,.4);background:transparent;color:#fff;border-radius:6px;padding:2px 8px;font-size:11.5px;line-height:1.5;font-family:inherit;cursor:pointer';
+      return b;
+    };
+    pauseBtnEl = mk('暂停');
+    pauseBtnEl.addEventListener('click', () => {
+      if (!fillCtl) return;
+      fillCtl.paused = !fillCtl.paused;
+      pauseBtnEl.textContent = fillCtl.paused ? '继续' : '暂停';
+      if (fillCtl.paused) setBadge('已暂停 · 点击「继续」恢复', 'paused');
+    });
+    const stopBtn = mk('中断');
+    stopBtn.addEventListener('click', () => {
+      if (!fillCtl) return;
+      fillCtl.aborted = true;
+      fillCtl.paused = false; // 解除暂停让等待中的循环尽快看到中断
+    });
+    wrap.append(pauseBtnEl, stopBtn);
+    return wrap;
+  }
+
+  function showBadgeControls(show) {
+    ensureBadge();
+    badgeCtlWrap.style.display = show ? 'inline-flex' : 'none';
+    if (show && pauseBtnEl) pauseBtnEl.textContent = '暂停';
   }
 
   function setBadge(text, mode = 'working') {
@@ -292,15 +328,27 @@
     if (mode === 'working') {
       icon.style.cssText = 'width:12px;height:12px;flex:none;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:ob-spin .7s linear infinite';
     } else {
-      icon.style.cssText = `width:8px;height:8px;flex:none;border-radius:50%;background:${mode === 'error' ? '#f87171' : '#34d399'}`;
+      const color = mode === 'error' ? '#f87171' : mode === 'paused' ? '#F2B53A' : '#34d399';
+      icon.style.cssText = `width:8px;height:8px;flex:none;border-radius:50%;background:${color}`;
     }
     const label = document.createElement('span');
     label.textContent = text;
-    badge.replaceChildren(icon, label);
+    badge.replaceChildren(icon, label, badgeCtlWrap);
   }
 
   function hideBadge() {
     if (badgeEl) badgeEl.style.opacity = '0';
+  }
+
+  /* ---------- 填写控制：暂停 / 继续 / 中断（协作式，检查点生效） ---------- */
+
+  let fillCtl = null;      // 当前填写的控制块 { paused, aborted }
+  let fillRunning = false; // 同一页面同时只允许一个填写流程
+
+  /* 暂停时挂起等待；返回 true 表示已中断（循环应立刻收尾） */
+  async function waitIfPaused() {
+    while (fillCtl && fillCtl.paused && !fillCtl.aborted) await sleep(200);
+    return !fillCtl || fillCtl.aborted;
   }
 
   /* ---------- 回填 ---------- */
@@ -453,133 +501,163 @@
   /* ---------- 主流程 ---------- */
 
   async function startFill(refill) {
-    let { els, fields } = await collectFields();
-    if (!fields.length) return { ok: false, error: 'NO_FIELDS' };
-    setBadge(`识别 ${fields.length} 个字段`);
-
-    /* 1) 检测「添加」按钮，让大模型按简历段数判断需要补几组 */
-    const sections = findAddableSections(fields, els);
-    if (sections.length) {
-      setBadge('规划经历条目…');
-      const plan = await chrome.runtime.sendMessage({
-        type: 'PLAN_ENTRIES',
-        url: location.href,
-        title: document.title,
-        sections: sections.map(({ section, buttonText, sectionTitle, currentFields }) => (
-          { section, buttonText, sectionTitle, currentFields }
-        )),
-      });
-      if (plan?.ok && plan.addClicks) {
-        let added = false;
-        for (const s of sections) {
-          const clicks = Math.min(MAX_CLICKS_PER_SECTION, Math.max(0, parseInt(plan.addClicks[s.section], 10) || 0));
-          for (let c = 0; c < clicks; c++) {
-            setBadge(`添加：${s.sectionTitle || s.buttonText}`);
-            s._btn.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            await sleep(300);
-            s._btn.click();
-            added = true;
-            await sleep(CLICK_WAIT_MS);
-          }
-        }
-        if (added) ({ els, fields } = await collectFields()); // 重新识别新出现的字段
-      }
-    }
-
-    /* 2) 按模块分批：每批一次大模型调用，生成完立即回填，再处理下一批。
-       批内字段少、语义集中，降低跨模块张冠李戴的概率；单批失败不影响其他模块。 */
-    const batches = OB.chunkFieldsByGroup(fields);
-    const elOf = new Map(fields.map((f, i) => [f, els[i]]));
+    if (fillRunning) return { ok: false, error: 'BUSY', detail: '填写正在进行中，可在页面右上角暂停或中断' };
+    fillRunning = true;
+    fillCtl = { paused: false, aborted: false };
+    showBadgeControls(true);
     let filled = 0;
     let existing = 0;
     const skipped = [];
     const failedModules = [];
+    let total = 0;
+    const abortedResult = () => ({
+      ok: true, aborted: true, filled, total, skipped, existing, requiredEmpty: 0, failedModules,
+    });
+    try {
+      let { els, fields } = await collectFields();
+      if (!fields.length) return { ok: false, error: 'NO_FIELDS' };
+      total = fields.length;
+      setBadge(`识别 ${fields.length} 个字段`);
 
-    for (let b = 0; b < batches.length; b++) {
-      const batch = batches[b];
-      const moduleName = (batch.find(f => f.group) || {}).group || '基本信息';
-      setBadge(`生成「${moduleName}」(${b + 1}/${batches.length})…`);
-      const resp = await chrome.runtime.sendMessage({
-        type: 'GENERATE_FILL',
-        url: location.href,
-        title: document.title,
-        fields: batch,
-      });
-      if (!resp || !resp.ok) {
-        /* 配置类错误每批都会同样失败，直接中断；其余记为失败模块，继续下一批 */
-        if (!resp || resp.error === 'NO_API_KEY' || resp.error === 'NO_RESUME') {
-          setBadge('生成失败', 'error');
-          setTimeout(hideBadge, 5000);
-          return resp || { ok: false, error: 'NO_RESPONSE' };
+      /* 1) 检测「添加」按钮，让大模型按简历段数判断需要补几组 */
+      const sections = findAddableSections(fields, els);
+      if (sections.length) {
+        setBadge('规划经历条目…');
+        const plan = await chrome.runtime.sendMessage({
+          type: 'PLAN_ENTRIES',
+          url: location.href,
+          title: document.title,
+          sections: sections.map(({ section, buttonText, sectionTitle, currentFields }) => (
+            { section, buttonText, sectionTitle, currentFields }
+          )),
+        });
+        if (await waitIfPaused()) throw { __aborted: true };
+        if (plan?.ok && plan.addClicks) {
+          let added = false;
+          for (const s of sections) {
+            const clicks = Math.min(MAX_CLICKS_PER_SECTION, Math.max(0, parseInt(plan.addClicks[s.section], 10) || 0));
+            for (let c = 0; c < clicks; c++) {
+              if (await waitIfPaused()) throw { __aborted: true };
+              setBadge(`添加：${s.sectionTitle || s.buttonText}`);
+              s._btn.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              await sleep(300);
+              s._btn.click();
+              added = true;
+              await sleep(CLICK_WAIT_MS);
+            }
+          }
+          if (added) {
+            ({ els, fields } = await collectFields()); // 重新识别新出现的字段
+            total = fields.length;
+          }
         }
-        failedModules.push(moduleName);
-        continue;
       }
 
-      /* 3) 批内逐个可见地回填：滚动到字段 → 蓝色脉冲 → 填入 → 绿色描边 */
-      const values = resp.values || {};
-      const toFill = batch
-        .map(field => ({ field, el: elOf.get(field), raw: values[String(field.index)] }))
-        .filter(x => x.el && x.raw != null && String(x.raw).trim() !== '');
-      let k = 0;
-      for (const { field, el, raw } of toFill) {
-        const label = field.label || field.name || field.placeholder || `字段 ${field.index}`;
-        if (!el.isConnected) { skipped.push(label); continue; }
-        if (!refill && hasExistingValue(el, field)) { existing++; continue; }
-        k++;
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        el.classList.remove('ob-filled');
-        el.classList.add('ob-filling');
-        setBadge(`填写「${moduleName}」${k}/${toFill.length} · ${label}`);
-        await sleep(FILL_DELAY_MS);
+      /* 2) 按模块分批：每批一次大模型调用，生成完立即回填，再处理下一批。
+         批内字段少、语义集中，降低跨模块张冠李戴的概率；单批失败不影响其他模块。 */
+      const batches = OB.chunkFieldsByGroup(fields);
+      const elOf = new Map(fields.map((f, i) => [f, els[i]]));
 
-        const v = validateValue(field, raw);
-        if (v == null) {
-          el.classList.remove('ob-filling');
-          el.classList.add('ob-warn');
-          skipped.push(`${label}（值不合法）`);
+      for (let b = 0; b < batches.length; b++) {
+        if (await waitIfPaused()) throw { __aborted: true };
+        const batch = batches[b];
+        const moduleName = (batch.find(f => f.group) || {}).group || '基本信息';
+        setBadge(`生成「${moduleName}」(${b + 1}/${batches.length})…`);
+        const resp = await chrome.runtime.sendMessage({
+          type: 'GENERATE_FILL',
+          url: location.href,
+          title: document.title,
+          fields: batch,
+        });
+        if (await waitIfPaused()) throw { __aborted: true }; // 生成期间点了暂停/中断
+        if (!resp || !resp.ok) {
+          /* 配置类错误每批都会同样失败，直接中断；其余记为失败模块，继续下一批 */
+          if (!resp || resp.error === 'NO_API_KEY' || resp.error === 'NO_RESUME') {
+            setBadge('生成失败', 'error');
+            setTimeout(hideBadge, 5000);
+            return resp || { ok: false, error: 'NO_RESPONSE' };
+          }
+          failedModules.push(moduleName);
           continue;
         }
-        const ok = await fillOne(el, field, v);
-        if (ok) {
-          filled++;
-          el.classList.remove('ob-filling');
-          el.classList.add('ob-filled');
-        } else {
-          el.classList.remove('ob-filling');
-          skipped.push(label);
+
+        /* 3) 批内逐个可见地回填：滚动到字段 → 蓝色脉冲 → 填入 → 绿色描边 */
+        const values = resp.values || {};
+        const toFill = batch
+          .map(field => ({ field, el: elOf.get(field), raw: values[String(field.index)] }))
+          .filter(x => x.el && x.raw != null && String(x.raw).trim() !== '');
+        let k = 0;
+        for (const { field, el, raw } of toFill) {
+          if (await waitIfPaused()) throw { __aborted: true };
+          const label = field.label || field.name || field.placeholder || `字段 ${field.index}`;
+          if (!el.isConnected) { skipped.push(label); continue; }
+          if (!refill && hasExistingValue(el, field)) { existing++; continue; }
+          k++;
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          el.classList.remove('ob-filled');
+          el.classList.add('ob-filling');
+          setBadge(`填写「${moduleName}」${k}/${toFill.length} · ${label}`);
+          await sleep(FILL_DELAY_MS);
+
+          const v = validateValue(field, raw);
+          if (v == null) {
+            el.classList.remove('ob-filling');
+            el.classList.add('ob-warn');
+            skipped.push(`${label}（值不合法）`);
+            continue;
+          }
+          const ok = await fillOne(el, field, v);
+          if (ok) {
+            filled++;
+            el.classList.remove('ob-filling');
+            el.classList.add('ob-filled');
+          } else {
+            el.classList.remove('ob-filling');
+            skipped.push(label);
+          }
+          await sleep(60);
         }
-        await sleep(60);
       }
+
+      /* 4) 收尾前兜底：可编辑 combobox 输入等路径可能留下未收起的面板 */
+      closeDropdown();
+
+      /* 5) 收尾：必填但仍空的字段标黄提醒 */
+      let requiredEmpty = 0;
+      fields.forEach((field, i) => {
+        if (!field.required) return;
+        const el = els[i];
+        if (!el.isConnected) return;
+        let empty;
+        if (field.type === 'richtext') empty = !(el.innerText || '').trim();
+        else if (field.type === 'radio') {
+          empty = el.name
+            ? ![...document.querySelectorAll(`input[type="radio"][name="${CSS.escape(el.name)}"]`)].some(r => r.checked)
+            : !el.checked;
+        } else if (field.type === 'checkbox') empty = !el.checked;
+        else if (field.type === 'fakeselect') empty = false; // 伪下拉无可靠判空手段
+        else empty = !(el.value && String(el.value).trim());
+        if (empty) {
+          requiredEmpty++;
+          el.classList.add('ob-warn');
+        }
+      });
+
+      setBadge(`已填 ${filled} 项${requiredEmpty ? ` · ${requiredEmpty} 个必填待补` : ''}${failedModules.length ? ` · ${failedModules.length} 个模块生成失败` : ''}`, failedModules.length ? 'error' : 'done');
+      setTimeout(hideBadge, 8000);
+      return { ok: true, filled, total: fields.length, skipped, existing, requiredEmpty, failedModules };
+    } catch (e) {
+      if (e && e.__aborted) {
+        setBadge(`已中断 · 已填 ${filled} 项`, 'done');
+        setTimeout(hideBadge, 8000);
+        return abortedResult();
+      }
+      throw e;
+    } finally {
+      showBadgeControls(false);
+      fillCtl = null;
+      fillRunning = false;
     }
-
-    /* 4) 收尾前兜底：可编辑 combobox 输入等路径可能留下未收起的面板 */
-    closeDropdown();
-
-    /* 5) 收尾：必填但仍空的字段标黄提醒 */
-    let requiredEmpty = 0;
-    fields.forEach((field, i) => {
-      if (!field.required) return;
-      const el = els[i];
-      if (!el.isConnected) return;
-      let empty;
-      if (field.type === 'richtext') empty = !(el.innerText || '').trim();
-      else if (field.type === 'radio') {
-        empty = el.name
-          ? ![...document.querySelectorAll(`input[type="radio"][name="${CSS.escape(el.name)}"]`)].some(r => r.checked)
-          : !el.checked;
-      } else if (field.type === 'checkbox') empty = !el.checked;
-      else if (field.type === 'fakeselect') empty = false; // 伪下拉无可靠判空手段
-      else empty = !(el.value && String(el.value).trim());
-      if (empty) {
-        requiredEmpty++;
-        el.classList.add('ob-warn');
-      }
-    });
-
-    setBadge(`已填 ${filled} 项${requiredEmpty ? ` · ${requiredEmpty} 个必填待补` : ''}${failedModules.length ? ` · ${failedModules.length} 个模块生成失败` : ''}`, failedModules.length ? 'error' : 'done');
-    setTimeout(hideBadge, 8000);
-    return { ok: true, filled, total: fields.length, skipped, existing, requiredEmpty, failedModules };
   }
 
   chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {

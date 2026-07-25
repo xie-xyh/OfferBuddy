@@ -39,7 +39,9 @@ function handleResult(resp) {
     return;
   }
   if (resp.ok) {
-    const parts = [`已填写 ${resp.filled} / ${resp.total} 个字段`];
+    const parts = resp.aborted
+      ? [`已中断：已填 ${resp.filled} / ${resp.total} 个字段`]
+      : [`已填写 ${resp.filled} / ${resp.total} 个字段`];
     if (resp.existing) parts.push(`${resp.existing} 个已有内容未动`);
     if (resp.requiredEmpty) parts.push(`${resp.requiredEmpty} 个必填待补（页面已标黄）`);
     if (resp.skipped && resp.skipped.length) parts.push(`跳过：${resp.skipped.join('、')}`);
@@ -64,6 +66,9 @@ function handleResult(resp) {
       break;
     case 'BAD_JSON':
       setStatus('error', '大模型返回格式异常，请重试');
+      break;
+    case 'BUSY':
+      setStatus('error', resp.detail || '填写正在进行中');
       break;
     default:
       setStatus('error', resp.detail || resp.error || '未知错误');

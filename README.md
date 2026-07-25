@@ -9,7 +9,7 @@
   </p>
   <p>
     <img src="https://img.shields.io/badge/Chrome-Manifest_V3-4285F4?logo=googlechrome&logoColor=white" alt="Chrome Manifest V3" />
-    <img src="https://img.shields.io/badge/version-0.10.2-0E8A66" alt="version 0.10.2" />
+    <img src="https://img.shields.io/badge/version-0.11.0-0E8A66" alt="version 0.11.0" />
     <img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License" />
   </p>
 </div>
@@ -62,7 +62,7 @@ git clone git@github.com:xie-xyh/OfferBuddy.git
 
 ### 4. 打开岗位页面，开始填写
 
-打开投递页面，点击扩展图标，再点「自动填写本页」。填写按板块分模块进行：页面右上角的徽标会显示当前正在生成和回填的板块，填好的字段出现绿色描边，仍然空着的必填项会标黄提醒。
+打开投递页面，点击扩展图标，再点「自动填写本页」。填写按板块分模块进行：页面右上角的徽标会显示当前正在生成和回填的板块，填好的字段出现绿色描边，仍然空着的必填项会标黄提醒。填写过程中可以随时在徽标上「暂停 / 继续」或「中断」。
 
 弹窗里还有两个开关：「覆盖已有内容」允许重填已有内容的字段；「页面悬浮简历按钮」控制右下角面板（见下一节）。
 
