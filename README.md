@@ -96,6 +96,8 @@ git clone git@github.com:xie-xyh/OfferBuddy.git
 
 **所有内容均保存在本地，不上云端，隐私保护杠杠滴！**
 
+完整说明见[隐私政策](PRIVACY.md)。
+
 ## 许可证
 
 [MIT](LICENSE) © xie-xyh

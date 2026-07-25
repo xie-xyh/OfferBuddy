@@ -6,6 +6,21 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
+<script>
+  /* 商店截图模式：?scale=0.8889 时把 1440×760 舞台等比缩进 1280×800 视口 */
+  (() => {
+    const s = parseFloat(new URLSearchParams(location.search).get('scale') || '1');
+    if (s === 1) return;
+    document.addEventListener('DOMContentLoaded', () => {
+      document.documentElement.style.cssText =
+        'width:1280px;height:800px;display:flex;align-items:center;justify-content:center;' +
+        'background:linear-gradient(158deg,#121A2C,#1A2340 70%)';
+      document.body.style.flex = 'none';
+      document.body.style.transform = `scale(${s})`;
+      document.body.style.transformOrigin = 'center center';
+    });
+  })();
+</script>
 <style>
   :root {
     --ink: #1B2434;

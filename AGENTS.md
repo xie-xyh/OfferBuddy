@@ -24,6 +24,8 @@ shared/core.js       纯逻辑（UMD）
 shared/providers.js  厂商预设（UMD；模型列表变更需注明核实日期与来源）
 tests/               node:test 测试
 vendor/              第三方库（pdf.js / mammoth / marked / DOMPurify）
+scripts/pack.sh      Chrome Web Store 上传包打包（dist/）
+docs/promo/          宣传素材与截图管线（hero.html / chrome-stub.js / store-listing.md）
 demo/form.html       本地演示表单
 ```
 
