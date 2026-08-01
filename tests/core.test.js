@@ -95,6 +95,20 @@ test('assignEntryNumbers: 无 group 不参与编号', () => {
   assert.equal(fields[1].entry, undefined);
 });
 
+test('assignEntryNumbers: 带索引的 name 应识别为同字段多段经历', () => {
+  const fields = [
+    { group: '教育经历', label: '学校', name: 'education[0].school' },
+    { group: '教育经历', label: '专业', name: 'education[0].major' },
+    { group: '教育经历', label: '学校', name: 'education[1].school' },
+    { group: '教育经历', label: '专业', name: 'education[1].major' },
+  ];
+  OB.assignEntryNumbers(fields);
+  assert.equal(fields[0].entry, 1);
+  assert.equal(fields[1].entry, 1);
+  assert.equal(fields[2].entry, 2);
+  assert.equal(fields[3].entry, 2);
+});
+
 /* ---------- chunkFieldsByGroup ---------- */
 
 test('chunkFieldsByGroup: 同 group 连续成批，group 变化切段', () => {

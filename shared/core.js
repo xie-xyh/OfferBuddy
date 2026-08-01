@@ -70,9 +70,20 @@
     }
   }
 
+  /* 把带索引的字段 name 归一化，例如 experience[0].school、edu.1.name、work_0_title
+     都视为同一段经历的同一类字段，避免因为后端给每个条目起了不同 name 而漏标 entry。 */
+  function normalizeFieldName(name) {
+    return String(name || '')
+      .replace(/\[\d+\]/g, '[]')           // experience[0] → experience[]
+      .replace(/\.(\d+)\./g, '.*.')        // edu.1.name → edu.*.name
+      .replace(/_(\d+)_/g, '_*_')          // work_0_title → work_*_title
+      .replace(/\.(\d+)$/g, '.*')          // edu.1 → edu.*
+      .replace(/_(\d+)$/g, '_*');          // work_0 → work_*
+  }
+
   /* 同 group 下同名字段出现多次 → 视为多段经历，给字段标 entry（第几段） */
   function assignEntryNumbers(fields) {
-    const keyOf = d => `${d.group}|${d.label || d.name || d.placeholder || d.type}`;
+    const keyOf = d => `${d.group}|${d.label || d.placeholder || normalizeFieldName(d.name) || d.type}`;
     const occ = {};
     fields.forEach(d => { const k = keyOf(d); occ[k] = (occ[k] || 0) + 1; d.entry = occ[k]; });
     const max = {};

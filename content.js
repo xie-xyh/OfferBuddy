@@ -21,7 +21,7 @@
   const CLICK_WAIT_MS = 600;
   const PANEL_WAIT_MS = 350;
   const SKIP_INPUT_TYPES = new Set(['hidden', 'submit', 'button', 'image', 'reset', 'file', 'password']);
-  const HEADING_SEL = 'h1,h2,h3,h4,h5,h6,legend,strong,b,[class*="title"],[class*="header"],[class*="Title"],[class*="Header"]';
+  const HEADING_SEL = 'h1,h2,h3,h4,h5,h6,legend,strong,b,[class*="title"],[class*="header"],[class*="Title"],[class*="Header"],[class*="section"],[class*="Section"],[class*="group"],[class*="Group"]';
   /* 类名 token 形如 el-select / ant-select-selector / select__trigger，排除 selected 之类 */
   const SELECT_TOKEN_RE = /(^|[-_])select([-_]|$)|combobox|cascader/i;
   const PANEL_TOKEN_RE = /dropdown|popover|popper|menu|cascader|(^|[-_])select([-_]|$)/i;
@@ -126,7 +126,9 @@
   function findFakeSelects() {
     const out = [];
     const hosts = new Set();
-    for (const el of document.querySelectorAll('input[readonly], [role="combobox"]')) {
+    /* 把 aria-haspopup=listbox 的 div 触发器也纳入，可以覆盖 semi-design / 飞书等自定义 Select。
+       fakeSelectHost 仍会通过 select/combobox/cascader 类名或 role 过滤，避免把普通菜单抓进来。 */
+    for (const el of document.querySelectorAll('input[readonly], [role="combobox"], [aria-haspopup="listbox"]')) {
       if (out.length >= MAX_FAKE_SELECTS) break;
       if (!isVisible(el) || el.disabled) continue;
       const host = fakeSelectHost(el);
@@ -435,10 +437,12 @@
     return [...document.querySelectorAll('button, a, span, div, i, [role="button"], input[type="button"]')]
       .filter(el => {
         if (el.disabled || !isVisible(el)) return false;
-        const t = el.tagName === 'INPUT' ? (el.value || '').trim() : textOf(el);
+        const raw = el.tagName === 'INPUT' ? (el.value || '').trim() : textOf(el);
+        // 去掉括号补充说明，例如「添加教育经历（最多 5 条）」
+        const t = raw.replace(/[（(].*?[）)]/g, '').trim();
         if (!isAddButtonText(t)) return false;
-        // 必须是叶级元素，避免容器因子节点文本命中
-        if ([...el.children].some(c => isAddButtonText(textOf(c)))) return false;
+        // 避免容器因子节点文本命中：如果它内部还有 button/role=button 等真正可点击元素，则跳过
+        if (el.querySelector('button, a[role="button"], [role="button"]')) return false;
         return /^(BUTTON|A|INPUT)$/.test(el.tagName)
           || el.getAttribute('role') === 'button'
           || !!el.onclick
