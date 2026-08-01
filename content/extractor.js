@@ -165,7 +165,8 @@
         ? !!item.required
         : (!!el.required || (el.getAttribute && el.getAttribute('aria-required')) === 'true'),
     };
-    if (d.type === 'fakeselect') {
+    if (d.type === 'fakeselect' || d.type === 'customradio') {
+      /* customradio：自定义单选组（role=radio / radio 类名选项），选项文本来自适配器静态读取 */
       d.tag = 'div';
       d.options = (item.options || el.__options || []).slice(0, 60);
     } else if (d.type === 'richtext') {

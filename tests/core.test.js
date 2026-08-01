@@ -238,6 +238,16 @@ test('isAddButtonText: 识别各类添加按钮', () => {
   assert.ok(!OB.isAddButtonText('添加一段非常非常非常长的描述文字'));
 });
 
+test('isAddButtonText: 剥离图标字体私有区字符与符号前缀', () => {
+  /* Moka 真实按钮文本形如 "\ue0f1添加"（图标字体私有区字符） */
+  assert.ok(OB.isAddButtonText('\ue051添加'));
+  assert.ok(OB.isAddButtonText('\ue051 新增一条工作经历'));
+  assert.ok(OB.isAddButtonText(' ＋ 添加'));
+  assert.ok(!OB.isAddButtonText('\ue051提交'));
+  assert.equal(OB.cleanLeadingIcons('\ue051\ue052添加教育经历'), '添加教育经历');
+  assert.equal(OB.cleanLeadingIcons('添加'), '添加');
+});
+
 /* ---------- parseJsonObject ---------- */
 
 test('parseJsonObject: 直接 JSON / 夹杂文本 / 非法输入', () => {

@@ -14,7 +14,14 @@
 
   /* “＋ 添加”“添加教育经历”“新增一条工作经历” 都命中（经历类关键词可连续出现） */
   const ADD_TEXT_RE = /^[+＋]?\s*(添加|新增)(?:\s*(?:一段|一条|一项|个))?(?:\s*(?:教育|学历|工作|实习|实践|项目|经历|经验|履历|证书|语言))*\s*$/;
-  const isAddButtonText = t => !!t && t.length <= 15 && ADD_TEXT_RE.test(t);
+
+  /* 招聘站「添加」按钮常带图标字体（私有区字符 \ueXXX）或符号前缀，
+     先剥离开头的非文字字符（图标/符号/空白）再匹配文本本身 */
+  const cleanLeadingIcons = t => String(t || '').replace(/^[^\p{L}\p{N}]+/u, '');
+  const isAddButtonText = t => {
+    const c = cleanLeadingIcons(t);
+    return !!c && c.length <= 15 && ADD_TEXT_RE.test(c);
+  };
 
   /* 选项匹配：精确 → 包含 → 数字（年龄/年限/年月等）。options 为 [{ text, value?, ... }] */
   function matchOption(options, value) {
@@ -230,6 +237,7 @@
     norm,
     digitsOf,
     ADD_TEXT_RE,
+    cleanLeadingIcons,
     isAddButtonText,
     matchOption,
     normalizeDateValue,

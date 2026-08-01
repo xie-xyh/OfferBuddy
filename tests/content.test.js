@@ -91,6 +91,21 @@ test('适配器统一输出结构 { site, module, entry, field, part, type, opti
   assert.match(srcs['content/extractor.js'], /descriptorFromItem/, 'extractor 缺少适配器输出转换');
 });
 
+test('智业自定义单选组（customradio）全链路支持', () => {
+  assert.match(srcs['content/adapters.js'], /findRadioOptions/, '适配器缺少单选组识别');
+  assert.match(srcs['content/adapters.js'], /__radioOptions/, '适配器未挂选项元素');
+  assert.match(srcs['content/extractor.js'], /customradio/, 'descriptor 转换未支持 customradio');
+  assert.match(srcs['content/filler.js'], /fillCustomRadio/, 'filler 缺少单选组点击回填');
+  assert.match(srcs['content.js'], /customradio/, '必填兜底未处理 customradio');
+});
+
+test('「添加」按钮容忍图标字体私有区字符前缀', () => {
+  const core = read('shared/core.js');
+  assert.match(core, /cleanLeadingIcons/, 'core 缺少图标字符清理');
+  assert.match(core, /\\p\{L\}\\p\{N\}/, '清理正则应剥离开头非文字字符');
+  assert.match(srcs['content/planner.js'], /isAddButtonText/, 'planner 应复用 core 的按钮文本判断');
+});
+
 test('popup 按依赖顺序注入全部内容脚本（core 最前、content.js 最后）', () => {
   const m = srcs['popup.js'].match(/CONTENT_FILES\s*=\s*\[([\s\S]*?)\]/);
   assert.ok(m, 'popup.js 缺少 CONTENT_FILES 注入列表');

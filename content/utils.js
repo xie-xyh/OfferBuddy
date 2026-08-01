@@ -136,6 +136,15 @@
     return clsTokens(el).some(t => re.test(t));
   }
 
+  /* CSS Modules 哈希类名匹配：token 以指定前缀开头（大小写不敏感），
+     如 apply-block 命中 apply-block-KRDTLLb5hU / apply-block-title，
+     sd-select 命中 sd-Select-container-D6nZH。需要排除子部件时自行组合判断。 */
+  function hasClsPrefix(el, prefix) {
+    const p = String(prefix || '').toLowerCase();
+    if (!p) return false;
+    return clsTokens(el).some(t => t.toLowerCase().startsWith(p));
+  }
+
   /* 单复合简单选择器匹配：tag / .cls / [attr] / [attr="v"] / [class*="tok"]，
      支持逗号分组（"a, b"）。仅供适配器与测试假 DOM 使用，不支持后代组合。 */
   function elMatches(el, sel) {
@@ -200,6 +209,7 @@
     contains,
     clsTokens,
     hasClsToken,
+    hasClsPrefix,
     elMatches,
     closestBy,
     HEADING_SEL,

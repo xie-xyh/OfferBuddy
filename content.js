@@ -144,7 +144,7 @@
             ? ![...document.querySelectorAll(`input[type="radio"][name="${CSS.escape(el.name)}"]`)].some(r => r.checked)
             : !el.checked;
         } else if (field.type === 'checkbox') empty = !el.checked;
-        else if (field.type === 'fakeselect') empty = false; // 伪下拉无可靠判空手段
+        else if (field.type === 'fakeselect' || field.type === 'customradio') empty = false; // 伪下拉/自定义单选无可靠判空手段
         else empty = !(el.value && String(el.value).trim());
         if (empty) {
           requiredEmpty++;

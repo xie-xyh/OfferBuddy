@@ -60,10 +60,22 @@
     return true;
   }
 
+  /* 自定义单选组（非下拉）：整组选项已在适配器侧静态读取，按文本点击匹配项 */
+  async function fillCustomRadio(el, value) {
+    const opts = el.__radioOptions || [];
+    const match = matchOption(opts, value);
+    if (!match) return false;
+    match.el.scrollIntoView({ block: 'center' });
+    match.el.click();
+    await U.sleep(120);
+    return true;
+  }
+
   async function fillOne(el, field, value) {
     if (field.type === 'radio' || field.type === 'checkbox') return fillCheckable(el, value);
     if (field.type === 'richtext') return fillRichText(el, value);
     if (field.type === 'fakeselect') return fillFakeSelect(el, value);
+    if (field.type === 'customradio') return fillCustomRadio(el, value);
     if (el.tagName === 'SELECT') return fillSelect(el, value);
     U.setNativeValue(el, value);
     return !!el.value;
@@ -71,7 +83,7 @@
 
   /* 已有内容的字段默认跳过（勾选“覆盖已有内容”时除外） */
   function hasExistingValue(el, field) {
-    if (field.type === 'radio' || field.type === 'checkbox' || field.type === 'fakeselect') return false;
+    if (field.type === 'radio' || field.type === 'checkbox' || field.type === 'fakeselect' || field.type === 'customradio') return false;
     if (field.type === 'richtext') return (el.innerText || '').trim().length > 0;
     return !!(el.value && String(el.value).trim());
   }
@@ -83,5 +95,6 @@
     fillCheckable,
     fillRichText,
     fillFakeSelect,
+    fillCustomRadio,
   };
 })();
