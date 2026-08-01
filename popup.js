@@ -4,6 +4,19 @@ const fillBtn = document.getElementById('fill');
 const statusEl = document.getElementById('status');
 const $ = id => document.getElementById(id);
 
+/* 内容脚本注入列表：按依赖顺序，shared/core.js 最前、编排入口 content.js 最后。
+   各模块统一挂在 globalThis.OBC（utils → ui → extractor → filler → planner → adapters）。 */
+const CONTENT_FILES = [
+  'shared/core.js',
+  'content/utils.js',
+  'content/ui.js',
+  'content/extractor.js',
+  'content/filler.js',
+  'content/planner.js',
+  'content/adapters.js',
+  'content.js',
+];
+
 document.getElementById('open-options').addEventListener('click', () => {
   chrome.runtime.openOptionsPage();
 });
@@ -22,7 +35,7 @@ fillBtn.addEventListener('click', async () => {
       setStatus('error', '当前页面不支持注入（仅支持 http/https 页面）');
       return;
     }
-    await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['shared/core.js', 'content.js'] });
+    await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: CONTENT_FILES });
     const refill = document.getElementById('refill').checked;
     const resp = await chrome.tabs.sendMessage(tab.id, { type: 'RESUME_FILL_START', refill });
     handleResult(resp);

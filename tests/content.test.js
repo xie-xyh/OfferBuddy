@@ -1,6 +1,7 @@
-/* OfferBuddy — content.js 结构回归测试
-   填写过程的 暂停/继续/中断 与并发防护是用户可见的关键行为，
-   用源码断言锁定，防止回退。
+/* OfferBuddy — content 脚本结构回归测试
+   content.js 已拆分为 content/ 模块（utils/ui/extractor/filler/planner/adapters）+ 编排入口，
+   模块间经 globalThis.OBC 命名空间协作（MV3 executeScript 不支持 ES module）。
+   填写过程的 暂停/继续/中断 与并发防护是用户可见的关键行为，用源码断言锁定，防止回退。
    运行：node --test */
 
 const test = require('node:test');
@@ -8,27 +9,100 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const src = fs.readFileSync(path.join(__dirname, '..', 'content.js'), 'utf8');
+const read = p => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
+
+const MODULE_FILES = [
+  'content/utils.js',
+  'content/ui.js',
+  'content/extractor.js',
+  'content/filler.js',
+  'content/planner.js',
+  'content/adapters.js',
+];
+const srcs = Object.fromEntries([...MODULE_FILES, 'content.js', 'popup.js'].map(f => [f, read(f)]));
+const allContent = [...MODULE_FILES, 'content.js'].map(f => srcs[f]).join('\n');
+
+test('content/ 模块齐全且都挂到 globalThis.OBC 命名空间', () => {
+  for (const f of MODULE_FILES) {
+    assert.match(srcs[f], /globalThis\.OBC/, `${f} 未使用 OBC 命名空间`);
+  }
+  assert.match(srcs['content/utils.js'], /OBC\.utils\s*=/);
+  assert.match(srcs['content/ui.js'], /OBC\.ui\s*=/);
+  assert.match(srcs['content/extractor.js'], /OBC\.extractor\s*=/);
+  assert.match(srcs['content/filler.js'], /OBC\.filler\s*=/);
+  assert.match(srcs['content/planner.js'], /OBC\.planner\s*=/);
+  assert.match(srcs['content/adapters.js'], /OBC\.adapters\s*=/);
+});
+
+test('不使用 ES module（MV3 executeScript 注入不支持）', () => {
+  for (const f of [...MODULE_FILES, 'content.js']) {
+    assert.ok(!/^\s*(import|export)\s/m.test(srcs[f]), `${f} 不应出现 import/export`);
+  }
+});
 
 test('填写可随时暂停/继续/中断（徽标控件 + 协作式检查点）', () => {
-  assert.match(src, /暂停/, '缺少「暂停」控件');
-  assert.match(src, /中断/, '缺少「中断」控件');
-  assert.match(src, /paused/, '缺少暂停状态');
-  assert.match(src, /aborted/, '缺少中断状态');
-  assert.match(src, /waitIfPaused/, '缺少暂停等待检查点');
+  assert.match(srcs['content/ui.js'], /暂停/, '缺少「暂停」控件');
+  assert.match(srcs['content/ui.js'], /中断/, '缺少「中断」控件');
+  assert.match(srcs['content/ui.js'], /paused/, '缺少暂停状态');
+  assert.match(srcs['content/ui.js'], /aborted/, '缺少中断状态');
+  assert.match(srcs['content/ui.js'], /waitIfPaused/, '缺少暂停等待检查点');
 });
 
 test('同一页面重复触发填写有 BUSY 防护', () => {
-  assert.match(src, /fillRunning/, '缺少填写中标记');
-  assert.match(src, /BUSY/, '缺少 BUSY 返回');
+  assert.match(srcs['content/ui.js'], /fillRunning/, '缺少填写中标记');
+  assert.match(srcs['content.js'], /BUSY/, '缺少 BUSY 返回');
 });
 
 test('伪下拉选项按模块懒读取（填写前不做全量预读）', () => {
-  assert.match(src, /下拉选项/, '缺少懒读取分支');
-  const collect = src.slice(src.indexOf('async function collectFields'), src.indexOf('async function collectFields') + 1200);
+  assert.match(allContent, /下拉选项/, '缺少懒读取分支');
+  const ex = srcs['content/extractor.js'];
+  const collect = ex.slice(ex.indexOf('async function collectFields'), ex.indexOf('async function collectFields') + 1500);
   assert.ok(!/snapshotOptions/.test(collect), 'collectFields 不应再预读全部下拉选项');
 });
 
 test('中断结果带有 aborted 标记供 popup 展示', () => {
-  assert.match(src, /aborted:\s*true/, '中断结果缺少 aborted 标记');
+  assert.match(srcs['content.js'], /aborted:\s*true/, '中断结果缺少 aborted 标记');
+});
+
+test('编排入口：选择适配器 → 采集 → 规划添加 → 分批生成 → 回填', () => {
+  const s = srcs['content.js'];
+  assert.match(s, /adapters\.detect\(/, '缺少适配器选择');
+  assert.match(s, /extractor\.collectFields\(adapter\)/, '采集未传入适配器');
+  assert.match(s, /planner\.planAndClick\(/, '缺少添加条目规划');
+  assert.match(s, /chunkFieldsByGroup/, '缺少按模块分批');
+  assert.match(s, /filler\.fillOne\(/, '缺少回填调用');
+});
+
+test('适配器按 DOM 特征打分选择，域名仅作 tie-breaker', () => {
+  const s = srcs['content/adapters.js'];
+  assert.match(s, /detectScore/, '缺少特征打分函数');
+  assert.ok(!/host(?:name)?\s*===?\s*['"]/.test(s), '不应按域名硬编码路由');
+  for (const id of ['feishu', 'moka', 'zhiye']) {
+    assert.match(s, new RegExp(`id:\\s*'${id}'`), `缺少 ${id} 适配器`);
+  }
+});
+
+test('适配器统一输出结构 { site, module, entry, field, part, type, options, el }', () => {
+  const s = srcs['content/adapters.js'];
+  for (const key of ['site', 'module', 'entry', 'field', 'part', 'type', 'options', 'el']) {
+    /* 兼容对象简写（module,）与键值对（module: x）两种写法 */
+    assert.match(s, new RegExp(`\\b${key}\\s*[:,}]`), `适配器输出缺少 ${key}`);
+  }
+  assert.match(srcs['content/extractor.js'], /descriptorFromItem/, 'extractor 缺少适配器输出转换');
+});
+
+test('popup 按依赖顺序注入全部内容脚本（core 最前、content.js 最后）', () => {
+  const m = srcs['popup.js'].match(/CONTENT_FILES\s*=\s*\[([\s\S]*?)\]/);
+  assert.ok(m, 'popup.js 缺少 CONTENT_FILES 注入列表');
+  const files = [...m[1].matchAll(/'([^']+)'/g)].map(x => x[1]);
+  assert.equal(files[0], 'shared/core.js');
+  assert.equal(files[files.length - 1], 'content.js');
+  for (const f of MODULE_FILES) {
+    assert.ok(files.includes(f), `注入列表缺少 ${f}`);
+  }
+  /* 依赖顺序：utils < ui/extractor < filler/planner/adapters < content.js */
+  const idx = f => files.indexOf(f);
+  assert.ok(idx('content/utils.js') < idx('content/ui.js'));
+  assert.ok(idx('content/extractor.js') < idx('content/filler.js'));
+  assert.ok(idx('content/adapters.js') < idx('content.js'));
 });
