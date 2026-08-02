@@ -16,17 +16,19 @@
 
 ```
 manifest.json        MV3 清单
-background.js        Service Worker（importScripts shared/core.js + shared/logger.js）
+background.js        Service Worker（importScripts shared/core.js + shared/agent.js + shared/logger.js）
 content/             内容脚本模块（挂 globalThis.OBC，按依赖顺序注入）：
                      utils.js DOM 工具与遍历原语 / ui.js 填写徽标与暂停/中断控制 /
                      extractor.js 通用字段识别与 descriptor 构建（含伪下拉）/
-                     filler.js 通用回填策略 / planner.js 「添加条目」检测与规划 /
+                     filler.js 通用回填与结果校验 / planner.js 「添加条目」检测与规划 /
+                     agent.js observe → plan → act → verify 多轮动态闭环 /
                      adapters.js 站点适配器框架 + 飞书/Moka/智业适配器（DOM 特征打分，域名仅作 tie-breaker）
-content.js           编排入口：选适配器 → 采集 → 规划添加 → 分批生成 → 回填 → 收尾
+content.js           编排入口：选择适配器 → 启动页面 Agent
                      （popup 注入时先注入 shared/core.js 与 content/ 各模块，content.js 最后）
 resume-fab.js        悬浮简历按钮（manifest 常驻注入，先于它注入 shared/core.js）
 popup.* / options.*  弹窗 / 设置页（options.html 需引入 shared 三个模块：core / logger / providers）
 shared/core.js       纯逻辑（UMD）
+shared/agent.js      Agent 纯逻辑（观察压缩 / 计划清洗 / 简历缓存指纹，UMD）
 shared/logger.js     全链路日志（UMD，挂 OBLog；内存环形缓冲 + 防抖持久化到 storage.local.obLogs；
                      只记长度/数量/错误码/耗时，严禁记 API Key 与简历正文；options 页「运行日志」查看）
 shared/providers.js  厂商预设（UMD；模型列表变更需注明核实日期与来源）

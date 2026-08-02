@@ -37,7 +37,7 @@ test('generateFill 经 buildFillUserMessage 拼装（含补充资料依据）', 
 });
 
 test('全链路日志：加载 logger 且各请求路径有埋点', () => {
-  assert.match(src, /importScripts\('shared\/core\.js', 'shared\/logger\.js'\)/, '未加载 shared/logger.js');
+  assert.match(src, /importScripts\('shared\/core\.js', 'shared\/agent\.js', 'shared\/logger\.js'\)/, '未加载 Agent/logger 共享模块');
   assert.match(src, /OBLog\.createLogger\('background'\)/, '缺少 background 日志器');
   assert.match(src, /生成填写值开始/, 'generateFill 缺少开始日志');
   assert.match(src, /生成填写值完成/, 'generateFill 缺少完成日志');
@@ -55,4 +55,13 @@ test('日志不记录敏感信息（Key / 简历正文）', () => {
     assert.ok(!/apiKey/.test(call), `日志疑似包含 Key：${call.slice(0, 80)}`);
     assert.ok(!/resumeMd[^\w]|cfg\.resumeMd,/.test(call) || /resumeLen/.test(call), `日志疑似包含简历正文：${call.slice(0, 80)}`);
   }
+});
+
+test('Agent 先缓存结构化简历，再根据当前页面观察规划动作', () => {
+  assert.match(src, /PREPARE_AGENT/, '缺少 Agent 准备消息');
+  assert.match(src, /AGENT_PLAN/, '缺少 Agent 规划消息');
+  assert.match(src, /resumeProfileHash/, '缺少结构化简历缓存指纹');
+  assert.match(src, /STRUCTURE_RESUME_PROMPT/, '缺少简历结构化提示词');
+  assert.match(src, /AGENT_PLAN_PROMPT/, '缺少逐轮动作规划提示词');
+  assert.match(src, /隐私协议/, 'Agent 不应替用户勾选法律同意项');
 });

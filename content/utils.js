@@ -29,9 +29,16 @@
     return (t && t.length <= 20) ? t : '';
   }
 
+  function labelTextWithoutControls(label) {
+    if (!label?.cloneNode) return textOf(label);
+    const clone = label.cloneNode(true);
+    clone.querySelectorAll('input,textarea,select,button').forEach(control => control.remove());
+    return textOf(clone);
+  }
+
   function getLabel(el) {
     if (el.labels && el.labels.length) {
-      const t = [...el.labels].map(textOf).filter(Boolean).join(' ');
+      const t = [...el.labels].map(labelTextWithoutControls).filter(Boolean).join(' ');
       if (t) return t;
     }
     const aria = el.getAttribute('aria-label');
@@ -44,7 +51,7 @@
       if (t) return t;
     }
     const wrap = el.closest('label');
-    if (wrap && textOf(wrap)) return textOf(wrap);
+    if (wrap && labelTextWithoutControls(wrap)) return labelTextWithoutControls(wrap);
     let sib = el.previousElementSibling;
     while (sib) {
       const t = textOf(sib);

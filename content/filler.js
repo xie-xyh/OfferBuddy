@@ -63,6 +63,31 @@
     return true;
   }
 
+  async function fillFakeSelectObserved(el, value) {
+    const host = el.__host || el;
+    const panel = await E.openDropdown(host);
+    if (!panel) return { ok: false, reason: '下拉面板未打开', options: [] };
+    const opts = E.readDropdownOptions(panel);
+    const match = matchOption(opts, value);
+    if (!match) {
+      await E.ensureDropdownClosed(host, panel);
+      return { ok: false, reason: '没有匹配的真实选项', options: opts.map(o => o.text) };
+    }
+    match.el.scrollIntoView({ block: 'center' });
+    match.el.click();
+    await U.sleep(180);
+    const selectedState = match.el.getAttribute?.('aria-selected') === 'true'
+      || /(^|\s)(checked|selected|active)(\s|$)/i.test(String(match.el.className || ''));
+    await E.ensureDropdownClosed(host, panel);
+    const actual = readCurrentValue(el, { type: 'fakeselect' });
+    const verified = selectedState || valuesAgree(actual, match.text);
+    return {
+      ok: verified, actual,
+      reason: verified ? '' : '点击选项后未读取到选中状态',
+      options: opts.map(o => o.text),
+    };
+  }
+
   /* 自定义单选组（非下拉）：整组选项已在适配器侧静态读取，按文本点击匹配项 */
   async function fillCustomRadio(el, value) {
     const opts = el.__radioOptions || [];
@@ -93,6 +118,60 @@
     return !!el.value;
   }
 
+  function readCurrentValue(el, field) {
+    if (!el) return '';
+    if (field.type === 'richtext') return String(el.innerText || '').trim();
+    if (field.type === 'radio' || field.type === 'checkbox') return el.checked ? 'true' : '';
+    if (field.type === 'customradio') {
+      const selected = (el.__radioOptions || []).find(o => {
+        const node = o.el;
+        return node && (node.getAttribute?.('aria-checked') === 'true'
+          || /(^|\s)(checked|selected|active)(\s|$)/i.test(String(node.className || '')));
+      });
+      return selected ? selected.text : '';
+    }
+    if (field.type === 'fakeselect') {
+      if (el.value && String(el.value).trim()) return String(el.value).trim();
+      const host = el.__host || el;
+      const selected = host.querySelector?.('[aria-selected="true"], [class*="selected"], [class*="Selected"]');
+      return String(selected?.innerText || host.innerText || '').replace(/\s+/g, ' ').trim();
+    }
+    if (el.tagName === 'SELECT') {
+      if (!String(el.value || '').trim()) return '';
+      const selected = el.selectedOptions?.[0] || [...(el.options || [])].find(o => o.selected);
+      return String(selected?.text || el.value || '').trim();
+    }
+    return String(el.value || '').trim();
+  }
+
+  function valuesAgree(actual, expected) {
+    const a = norm(actual).replace(/\s+/g, ' ');
+    const e = norm(expected).replace(/\s+/g, ' ');
+    return !!a && (a === e || a.includes(e) || e.includes(a));
+  }
+
+  /* Agent 执行动作后立即读取 DOM 校验。伪下拉在此刻才真正打开并读取选项，
+     匹配失败时把真实 options 返回给下一轮观察，而不是预扫整页所有下拉。 */
+  async function fillAndVerify(el, field, value) {
+    if (field.type === 'fakeselect') return fillFakeSelectObserved(el, value);
+    const ok = await fillOne(el, field, value);
+    if (!ok && field.type !== 'radio' && field.type !== 'checkbox') {
+      return { ok: false, actual: readCurrentValue(el, field), reason: '控件拒绝写入' };
+    }
+    await U.sleep(100);
+    const actual = readCurrentValue(el, field);
+    if (field.type === 'checkbox' || field.type === 'radio') {
+      const expected = /^(true|1|yes|y|是|对|选中|勾选)$/i.test(String(value).trim());
+      return { ok: expected === !!el.checked, actual, reason: expected === !!el.checked ? '' : '勾选状态未生效' };
+    }
+    if (field.type === 'customradio') {
+      /* 部分组件不暴露 aria-checked；点击成功但无法读取状态时保守记为成功，下一轮仍会重观察。 */
+      return { ok: !!actual ? valuesAgree(actual, value) : ok, actual, reason: actual ? '' : '已点击，组件未暴露选中状态' };
+    }
+    const verified = valuesAgree(actual, value);
+    return { ok: verified, actual, reason: verified ? '' : '写入后读取值不一致' };
+  }
+
   /* 已有内容的字段默认跳过（勾选“覆盖已有内容”时除外） */
   function hasExistingValue(el, field) {
     if (field.type === 'radio' || field.type === 'checkbox' || field.type === 'fakeselect' || field.type === 'customradio') return false;
@@ -108,5 +187,7 @@
     fillRichText,
     fillFakeSelect,
     fillCustomRadio,
+    readCurrentValue,
+    fillAndVerify,
   };
 })();

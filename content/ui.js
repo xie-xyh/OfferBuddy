@@ -9,6 +9,9 @@
   let badgeEl = null;
   let badgeCtlWrap = null;
   let pauseBtnEl = null;
+  let detailsBtnEl = null;
+  let traceEl = null;
+  let traceListEl = null;
 
   let fillCtl = null;      // 当前填写的控制块 { paused, aborted }
   let fillRunning = false; // 同一页面同时只允许一个填写流程
@@ -24,6 +27,8 @@
         .ob-filling { outline: 2px solid #2E4BD8 !important; outline-offset: 1px; animation: ob-pulse 1s ease-in-out infinite; }
         .ob-filled { outline: 2px solid #0E8A66 !important; outline-offset: 1px; }
         .ob-warn { outline: 2px solid #D97706 !important; outline-offset: 1px; }
+        .ob-agent-trace { position:fixed;top:62px;right:16px;z-index:2147483646;width:min(390px,calc(100vw - 32px));max-height:46vh;overflow:auto;background:#111827;color:#e5e7eb;border:1px solid rgba(255,255,255,.14);border-radius:10px;padding:10px 12px;box-shadow:0 8px 28px rgba(0,0,0,.32);font:12px/1.5 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif; }
+        .ob-agent-trace-row { display:flex;gap:7px;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.08); }
         @media (prefers-reduced-motion: reduce) { .ob-filling { animation: none; } }
       `;
       document.documentElement.appendChild(style);
@@ -37,8 +42,57 @@
       'display:flex', 'align-items:center', 'gap:8px', 'transition:opacity .35s',
     ].join(';');
     badgeCtlWrap = buildBadgeControls();
+    detailsBtnEl = buildDetailsButton();
     document.documentElement.appendChild(badgeEl);
     return badgeEl;
+  }
+
+  function buildDetailsButton() {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = '详情';
+    b.style.cssText = 'border:0;background:transparent;color:#93c5fd;padding:1px 2px;font-size:11.5px;font-family:inherit;cursor:pointer';
+    b.addEventListener('click', () => {
+      ensureTrace();
+      traceEl.style.display = traceEl.style.display === 'none' ? 'block' : 'none';
+    });
+    return b;
+  }
+
+  function ensureTrace() {
+    if (traceEl && traceEl.isConnected) return traceEl;
+    traceEl = document.createElement('div');
+    traceEl.className = 'ob-agent-trace';
+    traceEl.style.display = 'none';
+    const title = document.createElement('div');
+    title.textContent = 'OfferBuddy Agent 运行轨迹';
+    title.style.cssText = 'font-weight:650;color:#fff;margin-bottom:5px';
+    traceListEl = document.createElement('div');
+    traceEl.append(title, traceListEl);
+    document.documentElement.appendChild(traceEl);
+    return traceEl;
+  }
+
+  function agentEvent({ phase = '', status = 'working', label = '', message = '' } = {}) {
+    ensureTrace();
+    const row = document.createElement('div');
+    row.className = 'ob-agent-trace-row';
+    const color = status === 'success' ? '#34d399' : status === 'error' ? '#f87171' : status === 'warn' ? '#fbbf24' : '#93c5fd';
+    const mark = document.createElement('span');
+    mark.textContent = status === 'success' ? '✓' : status === 'error' ? '×' : status === 'warn' ? '!' : '•';
+    mark.style.cssText = `color:${color};font-weight:700;flex:none`;
+    const text = document.createElement('span');
+    /* 调用方只传阶段/字段名/状态，不传实际填写值，避免在页面轨迹泄露简历正文。 */
+    text.textContent = [phase, label, message].filter(Boolean).join(' · ');
+    row.append(mark, text);
+    traceListEl.appendChild(row);
+    while (traceListEl.children.length > 40) traceListEl.children[0].remove();
+    traceEl.scrollTop = traceEl.scrollHeight;
+  }
+
+  function resetAgentTrace() {
+    ensureTrace();
+    traceListEl.replaceChildren();
   }
 
   function buildBadgeControls() {
@@ -89,7 +143,7 @@
     }
     const label = document.createElement('span');
     label.textContent = text;
-    badge.replaceChildren(icon, label, badgeCtlWrap);
+    badge.replaceChildren(icon, label, badgeCtlWrap, detailsBtnEl);
   }
 
   function hideBadge() {
@@ -126,5 +180,7 @@
     acquireFill,
     releaseFill,
     waitIfPaused,
+    agentEvent,
+    resetAgentTrace,
   };
 })();

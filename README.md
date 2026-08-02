@@ -9,7 +9,7 @@
   </p>
   <p>
     <img src="https://img.shields.io/badge/Chrome-Manifest_V3-4285F4?logo=googlechrome&logoColor=white" alt="Chrome Manifest V3" />
-    <img src="https://img.shields.io/badge/version-0.14.0-0E8A66" alt="version 0.14.0" />
+    <img src="https://img.shields.io/badge/version-0.15.0-0E8A66" alt="version 0.15.0" />
     <img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License" />
   </p>
 </div>
@@ -30,7 +30,7 @@ OfferBuddy 把这部分杂活接过去。你照常打开岗位页面，点一下
 
 PDF、DOCX、Markdown 和 TXT 都可以直接导入。碰到「添加教育经历」这类按钮，它会按简历里的段数补齐条目。页面上已经填过的内容默认跳过，最后仍然空着的必填项会单独标出来。
 
-填写按板块分模块进行：一次只生成一个板块（基本信息、教育经历、项目经验……）并立即回填，再处理下一个。字段更少、语义更集中，跨板块填错的概率更低，单个板块失败也不影响其他板块。
+首次填写时，OfferBuddy 会把简历结构化并缓存在本机。之后由页面 Agent 按「观察当前字段 → 规划可靠动作 → 逐项填写 → 读取 DOM 校验」循环执行；遇到自定义下拉时才打开并读取真实选项，页面出现联动字段后会重新观察，而不是拿一份静态 DOM 快照一次性灌值。
 
 模型也由你自己选。DeepSeek、OpenAI、Kimi、GLM、通义千问都能直接配置，也可以接入其他 OpenAI 兼容接口。
 
@@ -62,7 +62,7 @@ git clone git@github.com:xie-xyh/OfferBuddy.git
 
 ### 4. 打开岗位页面，开始填写
 
-打开投递页面，点击扩展图标，再点「自动填写本页」。填写按板块分模块进行：页面右上角的徽标会显示当前正在生成和回填的板块，填好的字段出现绿色描边，仍然空着的必填项会标黄提醒。填写过程中可以随时在徽标上「暂停 / 继续」或「中断」。
+打开投递页面，点击扩展图标，再点「自动填写本页」。页面右上角会显示 Agent 当前处于观察、规划、执行还是校验阶段；点击「详情」可展开逐步轨迹。填好的字段出现绿色描边，校验失败或仍为空的必填项会标黄提醒。填写过程中可以随时「暂停 / 继续」或「中断」。
 
 弹窗里还有两个开关：「覆盖已有内容」允许重填已有内容的字段；「页面悬浮简历按钮」控制右下角面板（见下一节）。
 
@@ -87,7 +87,7 @@ git clone git@github.com:xie-xyh/OfferBuddy.git
 | 前端框架 | 原生页面，以及常见的 React、Vue 受控输入框 |
 | 模型接口 | 内置厂商和 OpenAI 兼容接口 |
 | 多段经历 | 教育、工作、实习、项目等可重复条目 |
-| 填写方式 | 按板块分模块生成并回填，单板块失败隔离 |
+| 填写方式 | Observe → Plan → Act → Verify 多轮 Agent，动态读取下拉选项和联动字段 |
 | 页面助手 | 悬浮面板查看/编辑简历，对话代写（SSE 流式），成稿可插入字段或存入补充资料 |
 
 模型候选列表维护在 [`shared/providers.js`](shared/providers.js)。自定义接口需要提供 Base URL 和模型名。

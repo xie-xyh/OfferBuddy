@@ -173,6 +173,7 @@
         ? !!item.required
         : (!!el.required || (el.getAttribute && el.getAttribute('aria-required')) === 'true'),
     };
+    d.part = item.part || '';
     if (d.type === 'fakeselect' || d.type === 'customradio') {
       /* customradio：自定义单选组（role=radio / radio 类名选项），选项文本来自适配器静态读取 */
       d.tag = 'div';

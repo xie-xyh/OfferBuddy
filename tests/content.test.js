@@ -18,8 +18,9 @@ const MODULE_FILES = [
   'content/filler.js',
   'content/planner.js',
   'content/adapters.js',
+  'content/agent.js',
 ];
-const srcs = Object.fromEntries([...MODULE_FILES, 'content.js', 'popup.js'].map(f => [f, read(f)]));
+const srcs = Object.fromEntries([...MODULE_FILES, 'shared/agent.js', 'content.js', 'popup.js'].map(f => [f, read(f)]));
 const allContent = [...MODULE_FILES, 'content.js'].map(f => srcs[f]).join('\n');
 
 test('content/ 模块齐全且都挂到 globalThis.OBC 命名空间', () => {
@@ -32,6 +33,7 @@ test('content/ 模块齐全且都挂到 globalThis.OBC 命名空间', () => {
   assert.match(srcs['content/filler.js'], /OBC\.filler\s*=/);
   assert.match(srcs['content/planner.js'], /OBC\.planner\s*=/);
   assert.match(srcs['content/adapters.js'], /OBC\.adapters\s*=/);
+  assert.match(srcs['content/agent.js'], /OBC\.agent\s*=/);
 });
 
 test('不使用 ES module（MV3 executeScript 注入不支持）', () => {
@@ -61,16 +63,18 @@ test('伪下拉选项按模块懒读取（填写前不做全量预读）', () =>
 });
 
 test('中断结果带有 aborted 标记供 popup 展示', () => {
-  assert.match(srcs['content.js'], /aborted:\s*true/, '中断结果缺少 aborted 标记');
+  assert.match(srcs['content/agent.js'], /aborted:\s*true/, '中断结果缺少 aborted 标记');
 });
 
-test('编排入口：选择适配器 → 采集 → 规划添加 → 分批生成 → 回填', () => {
+test('编排入口：选择适配器 → Agent 观察、规划、执行、校验闭环', () => {
   const s = srcs['content.js'];
   assert.match(s, /adapters\.detect\(/, '缺少适配器选择');
-  assert.match(s, /extractor\.collectFields\(adapter\)/, '采集未传入适配器');
-  assert.match(s, /planner\.planAndClick\(/, '缺少添加条目规划');
-  assert.match(s, /chunkFieldsByGroup/, '缺少按模块分批');
-  assert.match(s, /filler\.fillOne\(/, '缺少回填调用');
+  assert.match(s, /agent\.run\(/, '主流程未交给 Agent');
+  const a = srcs['content/agent.js'];
+  assert.match(a, /observe/, '缺少页面观察');
+  assert.match(a, /AGENT_PLAN/, '缺少 Agent 规划');
+  assert.match(a, /fillAndVerify/, '缺少填写后校验');
+  assert.match(a, /MAX_ROUNDS/, '缺少动态页面多轮重观察');
 });
 
 test('适配器按 DOM 特征打分选择，域名仅作 tie-breaker', () => {
@@ -96,7 +100,7 @@ test('智业自定义单选组（customradio）全链路支持', () => {
   assert.match(srcs['content/adapters.js'], /__radioOptions/, '适配器未挂选项元素');
   assert.match(srcs['content/extractor.js'], /customradio/, 'descriptor 转换未支持 customradio');
   assert.match(srcs['content/filler.js'], /fillCustomRadio/, 'filler 缺少单选组点击回填');
-  assert.match(srcs['content.js'], /customradio/, '必填兜底未处理 customradio');
+  assert.match(srcs['content/agent.js'], /fillAndVerify/, 'Agent 未通过统一执行校验链处理 customradio');
 });
 
 test('「添加」按钮容忍图标字体私有区字符前缀', () => {
@@ -107,11 +111,11 @@ test('「添加」按钮容忍图标字体私有区字符前缀', () => {
 });
 
 test('全链路日志：content 各模块埋点且 popup 注入 logger', () => {
-  for (const f of ['content.js', 'content/planner.js', 'content/extractor.js', 'content/filler.js']) {
+  for (const f of ['content.js', 'content/agent.js', 'content/planner.js', 'content/extractor.js', 'content/filler.js']) {
     assert.match(srcs[f], /OBLog/, `${f} 未使用 OBLog`);
   }
   assert.match(srcs['content.js'], /站点适配/, '缺少适配器命中日志');
-  assert.match(srcs['content.js'], /填写汇总/, '缺少填写汇总日志');
+  assert.match(srcs['content/agent.js'], /填写汇总/, '缺少填写汇总日志');
   assert.match(srcs['content/planner.js'], /条目规划结果/, 'planner 缺少规划结果日志');
   assert.match(srcs['content/extractor.js'], /伪下拉选项快照/, 'extractor 缺少快照日志');
   assert.match(srcs['content/filler.js'], /填充失败/, 'filler 缺少失败 warn');
@@ -134,6 +138,8 @@ test('popup 按依赖顺序注入全部内容脚本（core 最前、content.js �
   const idx = f => files.indexOf(f);
   assert.ok(idx('content/utils.js') < idx('content/ui.js'));
   assert.ok(idx('content/extractor.js') < idx('content/filler.js'));
+  assert.ok(idx('shared/agent.js') < idx('content/agent.js'));
+  assert.ok(idx('content/agent.js') < idx('content.js'));
   assert.ok(idx('content/adapters.js') < idx('content.js'));
 });
 
@@ -144,8 +150,28 @@ test('恢复填写时徽标立即反馈（不停留在「已暂停」）', () =>
 test('sendMessage 带看门狗超时，消息通道死亡不会永久挂起', () => {
   assert.match(srcs['content/utils.js'], /function sendMessage\(/, 'utils 缺少 sendMessage 看门狗');
   assert.match(srcs['content/utils.js'], /Promise\.race/, 'sendMessage 应带超时竞速');
-  assert.match(srcs['content.js'], /sendMessage\(/, 'GENERATE_FILL 应走看门狗 sendMessage');
+  assert.match(srcs['content/agent.js'], /sendMessage\(/, 'AGENT_PLAN 应走看门狗 sendMessage');
   assert.match(srcs['content/planner.js'], /U\.sendMessage\(/, 'PLAN_ENTRIES 应走看门狗 sendMessage');
   assert.ok(!/await chrome\.runtime\.sendMessage/.test(srcs['content.js'] + srcs['content/planner.js']),
     '填写链路不应再直接使用无超时的 chrome.runtime.sendMessage');
+});
+
+test('页面 Agent 提供可展开的逐步轨迹，但不展示简历值', () => {
+  assert.match(srcs['content/ui.js'], /agentEvent/, 'UI 缺少 Agent 事件接口');
+  assert.match(srcs['content/ui.js'], /ob-agent-trace/, 'UI 缺少轨迹面板');
+  assert.match(srcs['content/ui.js'], /详情/, 'UI 缺少轨迹展开入口');
+  assert.match(srcs['content/agent.js'], /Agent 失败/, 'Agent 请求失败时页面徽标应明确收尾');
+});
+
+test('label 包裹 select 时不把全部选项文本拼进字段名', () => {
+  const s = srcs['content/utils.js'];
+  assert.match(s, /cloneNode\(true\)/, '应复制 label 后剔除内部控件再读取文本');
+  assert.match(s, /input,textarea,select/, '应从 label 文本中移除表单控件');
+});
+
+test('自定义下拉点击后会读取 DOM 选中态校验', () => {
+  const s = srcs['content/filler.js'];
+  const fn = s.slice(s.indexOf('async function fillFakeSelectObserved'), s.indexOf('async function fillCustomRadio'));
+  assert.match(fn, /readCurrentValue/, '自定义下拉点击后未读取当前值');
+  assert.match(fn, /aria-selected/, '自定义下拉未读取选项选中态');
 });
