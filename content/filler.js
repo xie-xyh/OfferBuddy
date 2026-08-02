@@ -9,6 +9,9 @@
   const OB = globalThis.OB || {};
   const norm = OB.norm || (s => (s || '').trim().toLowerCase());
   const matchOption = OB.matchOption || (() => null);
+  const log = globalThis.OBLog
+    ? globalThis.OBLog.createLogger('filler')
+    : { debug() {}, info() {}, warn() {}, error() {} };
 
   function fillSelect(el, value) {
     const opts = [...el.options]
@@ -72,6 +75,15 @@
   }
 
   async function fillOne(el, field, value) {
+    const ok = await fillOneImpl(el, field, value);
+    /* radio/checkbox 返回 false 是「不应选中」的正常语义，不算失败 */
+    if (!ok && field.type !== 'radio' && field.type !== 'checkbox') {
+      log.warn('填充失败', { label: field.label || field.name || field.placeholder || '', type: field.type });
+    }
+    return ok;
+  }
+
+  async function fillOneImpl(el, field, value) {
     if (field.type === 'radio' || field.type === 'checkbox') return fillCheckable(el, value);
     if (field.type === 'richtext') return fillRichText(el, value);
     if (field.type === 'fakeselect') return fillFakeSelect(el, value);

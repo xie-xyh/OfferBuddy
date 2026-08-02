@@ -8,6 +8,7 @@ const $ = id => document.getElementById(id);
    各模块统一挂在 globalThis.OBC（utils → ui → extractor → filler → planner → adapters）。 */
 const CONTENT_FILES = [
   'shared/core.js',
+  'shared/logger.js',
   'content/utils.js',
   'content/ui.js',
   'content/extractor.js',

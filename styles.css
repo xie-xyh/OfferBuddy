@@ -578,3 +578,20 @@ body.options { min-height: 100vh; }
   .provider-card:hover { transform: none; }
   .ov-bar span { transition: none; }
 }
+
+/* 运行日志查看器 */
+.log-actions { display: flex; gap: 8px; align-items: center; }
+.log-actions .secondary { padding: 5px 14px; font-size: 12px; }
+.logs-list {
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.8;
+  max-height: 320px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-all;
+  margin-bottom: 10px;
+}
+.log-row.log-error { color: var(--danger); }
+.log-row.log-warn { color: #D97706; }
+.log-row.log-debug { color: var(--muted); }

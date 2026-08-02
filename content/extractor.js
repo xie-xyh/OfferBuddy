@@ -10,6 +10,9 @@
   const U = OBC.utils;
   const OB = globalThis.OB || {};
   const assignEntryNumbers = OB.assignEntryNumbers || (f => f);
+  const log = globalThis.OBLog
+    ? globalThis.OBLog.createLogger('extractor')
+    : { debug() {}, info() {}, warn() {}, error() {} };
 
   const MAX_FIELDS = 120;
   const MAX_FAKE_SELECTS = 10;
@@ -103,10 +106,15 @@
   }
 
   async function snapshotOptions(el) {
+    const t0 = Date.now();
     const panel = await openDropdown(el.__host || el);
-    if (!panel) return [];
+    if (!panel) {
+      log.debug('伪下拉选项快照', { options: 0, ms: Date.now() - t0, reason: '面板未打开' });
+      return [];
+    }
     const opts = readDropdownOptions(panel).map(o => o.text);
     await ensureDropdownClosed(el.__host || el, panel);
+    log.debug('伪下拉选项快照', { options: opts.length, ms: Date.now() - t0 });
     return opts;
   }
 

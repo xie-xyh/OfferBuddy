@@ -451,4 +451,48 @@ async function extractText(file) {
   throw new Error('仅支持 PDF / DOCX / MD / TXT 文件');
 }
 
+/* ---------- 运行日志查看器 ----------
+   读取 shared/logger.js 持久化到 chrome.storage.local.obLogs 的条目，
+   最新在前；按级别着色（error 红 / warn 黄 / debug 灰 / info 默认）。 */
+
+const OBLog = globalThis.OBLog;
+
+async function renderLogs() {
+  const obj = await chrome.storage.local.get(OBLog.STORAGE_KEY);
+  const logs = Array.isArray(obj[OBLog.STORAGE_KEY]) ? obj[OBLog.STORAGE_KEY] : [];
+  const list = $('logs-list');
+  if (!logs.length) {
+    const empty = document.createElement('div');
+    empty.className = 'log-row log-debug';
+    empty.textContent = '暂无日志';
+    list.replaceChildren(empty);
+    return;
+  }
+  list.replaceChildren(...logs.slice().reverse().map(e => {
+    const row = document.createElement('div');
+    row.className = `log-row log-${e.level || 'info'}`;
+    row.textContent = OBLog.format(e);
+    return row;
+  }));
+}
+
+$('logs-refresh').addEventListener('click', renderLogs);
+
+$('logs-copy').addEventListener('click', async () => {
+  const obj = await chrome.storage.local.get(OBLog.STORAGE_KEY);
+  const logs = Array.isArray(obj[OBLog.STORAGE_KEY]) ? obj[OBLog.STORAGE_KEY] : [];
+  if (!logs.length) return;
+  try {
+    await navigator.clipboard.writeText(logs.map(e => OBLog.format(e)).join('\n'));
+    $('logs-copy').textContent = '已复制 ✓';
+    setTimeout(() => { $('logs-copy').textContent = '复制'; }, 1500);
+  } catch { /* 剪贴板不可用时静默 */ }
+});
+
+$('logs-clear').addEventListener('click', async () => {
+  await chrome.storage.local.remove(OBLog.STORAGE_KEY);
+  renderLogs();
+});
+
 load();
+renderLogs();

@@ -8,6 +8,9 @@
   const OB = globalThis.OB || {};
   const ADD_TEXT_RE = OB.ADD_TEXT_RE || /^$/;
   const isAddButtonText = OB.isAddButtonText || (() => false);
+  const log = globalThis.OBLog
+    ? globalThis.OBLog.createLogger('planner')
+    : { debug() {}, info() {}, warn() {}, error() {} };
 
   const MAX_SECTIONS = 6;
   const MAX_CLICKS_PER_SECTION = 4;
@@ -83,6 +86,7 @@
      暂停/中断经 ui.waitIfPaused 检查点生效，中断抛 { __aborted: true }。 */
   async function planAndClick(fields, els, ui) {
     const sections = findAddableSections(fields, els);
+    log.info('添加按钮检测', { sections: sections.length });
     if (!sections.length) return false;
     ui.setBadge('规划经历条目…');
     const plan = await U.sendMessage({
@@ -94,9 +98,11 @@
       )),
     });
     if (await ui.waitIfPaused()) throw { __aborted: true };
+    log.info('条目规划结果', { ok: !!plan?.ok, addClicks: plan?.addClicks || null, error: plan?.error });
     if (!plan?.ok || !plan.addClicks) return false;
 
     let added = false;
+    let totalClicks = 0;
     for (const s of sections) {
       const clicks = Math.min(MAX_CLICKS_PER_SECTION, Math.max(0, parseInt(plan.addClicks[s.section], 10) || 0));
       for (let c = 0; c < clicks; c++) {
@@ -106,9 +112,11 @@
         await U.sleep(300);
         s._btn.click();
         added = true;
+        totalClicks++;
         await U.sleep(CLICK_WAIT_MS);
       }
     }
+    if (totalClicks) log.info('添加条目点击', { clicks: totalClicks });
     return added;
   }
 

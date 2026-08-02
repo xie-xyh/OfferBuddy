@@ -20,6 +20,10 @@
   const planner = OBC.planner;
   const adapters = OBC.adapters;
   const { sleep, sendMessage } = OBC.utils;
+  /* 全链路日志（shared/logger.js 先于此注入；防御性兜底防空转） */
+  const log = globalThis.OBLog
+    ? globalThis.OBLog.createLogger('content')
+    : { debug() {}, info() {}, warn() {}, error() {} };
 
   const FILL_DELAY_MS = 160;
 
@@ -28,6 +32,7 @@
   async function startFill(refill) {
     const ctl = ui.acquireFill();
     if (!ctl) return { ok: false, error: 'BUSY', detail: '填写正在进行中，可在页面右上角暂停或中断' };
+    const t0 = Date.now();
     let filled = 0;
     let existing = 0;
     const skipped = [];
@@ -39,9 +44,14 @@
     try {
       /* 0) 站点适配器：按 DOM 特征打分选择；未知站点 adapter=null → 通用识别 */
       const adapter = adapters.detect({ doc: document, host: location.hostname });
+      log.info('站点适配', { site: adapter ? adapter.site : '通用识别', host: location.hostname });
       let { els, fields } = await extractor.collectFields(adapter);
-      if (!fields.length) return { ok: false, error: 'NO_FIELDS' };
+      if (!fields.length) {
+        log.warn('未识别到字段', { site: adapter ? adapter.site : '通用识别' });
+        return { ok: false, error: 'NO_FIELDS' };
+      }
       total = fields.length;
+      log.info('字段识别', { count: fields.length, site: adapter ? adapter.site : '通用识别' });
       ui.setBadge(`识别 ${fields.length} 个字段${adapter ? ` · ${adapter.site}` : ''}`);
 
       /* 1) 检测「添加」按钮，让大模型按简历段数判断需要补几组 */
@@ -73,6 +83,8 @@
 
         ui.setBadge(`生成「${moduleName}」(${b + 1}/${batches.length})…`);
         /* sendMessage 带看门狗：消息通道死亡时 resp 为 null，走下方错误路径收尾 */
+        const bt0 = Date.now();
+        log.debug(`生成「${moduleName}」开始`, { batch: `${b + 1}/${batches.length}`, fields: batch.length });
         const resp = await sendMessage({
           type: 'GENERATE_FILL',
           url: location.href,
@@ -81,6 +93,11 @@
         });
         if (await ui.waitIfPaused()) throw { __aborted: true }; // 生成期间点了暂停/中断
         if (!resp || !resp.ok) {
+          log.warn(`生成「${moduleName}」失败`, {
+            ms: Date.now() - bt0,
+            error: resp ? resp.error : 'NO_RESPONSE',
+            detail: String(resp?.detail || '').slice(0, 200),
+          });
           /* 配置类错误每批都会同样失败，直接中断；其余记为失败模块，继续下一批 */
           if (!resp || resp.error === 'NO_API_KEY' || resp.error === 'NO_RESUME') {
             ui.setBadge('生成失败', 'error');
@@ -90,6 +107,7 @@
           failedModules.push(moduleName);
           continue;
         }
+        log.debug(`生成「${moduleName}」完成`, { ms: Date.now() - bt0, values: Object.keys(resp.values || {}).length });
 
         /* 3) 批内逐个可见地回填：滚动到字段 → 蓝色脉冲 → 填入 → 绿色描边 */
         const values = resp.values || {};
@@ -155,11 +173,15 @@
 
       ui.setBadge(`已填 ${filled} 项${requiredEmpty ? ` · ${requiredEmpty} 个必填待补` : ''}${failedModules.length ? ` · ${failedModules.length} 个模块生成失败` : ''}`, failedModules.length ? 'error' : 'done');
       setTimeout(ui.hideBadge, 8000);
+      log.info('填写汇总', {
+        filled, existing, skipped: skipped.length, requiredEmpty, failedModules, ms: Date.now() - t0,
+      });
       return { ok: true, filled, total: fields.length, skipped, existing, requiredEmpty, failedModules };
     } catch (e) {
       if (e && e.__aborted) {
         ui.setBadge(`已中断 · 已填 ${filled} 项`, 'done');
         setTimeout(ui.hideBadge, 8000);
+        log.info('填写中断', { filled, ms: Date.now() - t0 });
         return abortedResult();
       }
       throw e;

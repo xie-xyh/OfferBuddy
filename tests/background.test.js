@@ -35,3 +35,24 @@ test('generateFill 经 buildFillUserMessage 拼装（含补充资料依据）', 
   assert.match(src, /buildFillUserMessage/, 'generateFill 未使用 buildFillUserMessage');
   assert.match(src, /profileNotes/, '未读取/传递 profileNotes 补充资料');
 });
+
+test('全链路日志：加载 logger 且各请求路径有埋点', () => {
+  assert.match(src, /importScripts\('shared\/core\.js', 'shared\/logger\.js'\)/, '未加载 shared/logger.js');
+  assert.match(src, /OBLog\.createLogger\('background'\)/, '缺少 background 日志器');
+  assert.match(src, /生成填写值开始/, 'generateFill 缺少开始日志');
+  assert.match(src, /生成填写值完成/, 'generateFill 缺少完成日志');
+  assert.match(src, /条目规划完成/, 'planEntries 缺少完成日志');
+  assert.match(src, /简历解析完成/, 'parseResume 缺少完成日志');
+  assert.match(src, /页面助手对话开始/, 'streamChatAssist 缺少开始日志');
+  assert.match(src, /重试第/, '重试缺少日志');
+});
+
+test('日志不记录敏感信息（Key / 简历正文）', () => {
+  /* 日志调用中不得直接出现 apiKey / resumeMd 原文变量 */
+  const logCalls = src.match(/log\.(debug|info|warn|error)\([\s\S]*?\);/g) || [];
+  assert.ok(logCalls.length >= 8, '日志埋点数量异常');
+  for (const call of logCalls) {
+    assert.ok(!/apiKey/.test(call), `日志疑似包含 Key：${call.slice(0, 80)}`);
+    assert.ok(!/resumeMd[^\w]|cfg\.resumeMd,/.test(call) || /resumeLen/.test(call), `日志疑似包含简历正文：${call.slice(0, 80)}`);
+  }
+});

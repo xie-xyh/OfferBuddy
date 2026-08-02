@@ -16,7 +16,7 @@
 
 ```
 manifest.json        MV3 清单
-background.js        Service Worker（importScripts shared/core.js）
+background.js        Service Worker（importScripts shared/core.js + shared/logger.js）
 content/             内容脚本模块（挂 globalThis.OBC，按依赖顺序注入）：
                      utils.js DOM 工具与遍历原语 / ui.js 填写徽标与暂停/中断控制 /
                      extractor.js 通用字段识别与 descriptor 构建（含伪下拉）/
@@ -25,8 +25,10 @@ content/             内容脚本模块（挂 globalThis.OBC，按依赖顺序�
 content.js           编排入口：选适配器 → 采集 → 规划添加 → 分批生成 → 回填 → 收尾
                      （popup 注入时先注入 shared/core.js 与 content/ 各模块，content.js 最后）
 resume-fab.js        悬浮简历按钮（manifest 常驻注入，先于它注入 shared/core.js）
-popup.* / options.*  弹窗 / 设置页（options.html 需引入 shared 两个模块）
+popup.* / options.*  弹窗 / 设置页（options.html 需引入 shared 三个模块：core / logger / providers）
 shared/core.js       纯逻辑（UMD）
+shared/logger.js     全链路日志（UMD，挂 OBLog；内存环形缓冲 + 防抖持久化到 storage.local.obLogs；
+                     只记长度/数量/错误码/耗时，严禁记 API Key 与简历正文；options 页「运行日志」查看）
 shared/providers.js  厂商预设（UMD；模型列表变更需注明核实日期与来源）
 tests/               node:test 测试
 vendor/              第三方库（pdf.js / mammoth / marked / DOMPurify）

@@ -106,6 +106,21 @@ test('「添加」按钮容忍图标字体私有区字符前缀', () => {
   assert.match(srcs['content/planner.js'], /isAddButtonText/, 'planner 应复用 core 的按钮文本判断');
 });
 
+test('全链路日志：content 各模块埋点且 popup 注入 logger', () => {
+  for (const f of ['content.js', 'content/planner.js', 'content/extractor.js', 'content/filler.js']) {
+    assert.match(srcs[f], /OBLog/, `${f} 未使用 OBLog`);
+  }
+  assert.match(srcs['content.js'], /站点适配/, '缺少适配器命中日志');
+  assert.match(srcs['content.js'], /填写汇总/, '缺少填写汇总日志');
+  assert.match(srcs['content/planner.js'], /条目规划结果/, 'planner 缺少规划结果日志');
+  assert.match(srcs['content/extractor.js'], /伪下拉选项快照/, 'extractor 缺少快照日志');
+  assert.match(srcs['content/filler.js'], /填充失败/, 'filler 缺少失败 warn');
+  const m = srcs['popup.js'].match(/CONTENT_FILES\s*=\s*\[([\s\S]*?)\]/);
+  const files = [...m[1].matchAll(/'([^']+)'/g)].map(x => x[1]);
+  assert.ok(files.includes('shared/logger.js'), '注入列表缺少 shared/logger.js');
+  assert.ok(files.indexOf('shared/logger.js') < files.indexOf('content/utils.js'), 'logger 应先于 content 模块注入');
+});
+
 test('popup 按依赖顺序注入全部内容脚本（core 最前、content.js 最后）', () => {
   const m = srcs['popup.js'].match(/CONTENT_FILES\s*=\s*\[([\s\S]*?)\]/);
   assert.ok(m, 'popup.js 缺少 CONTENT_FILES 注入列表');

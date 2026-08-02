@@ -11,8 +11,9 @@
    API Key 按厂商分存于 chrome.storage.local，由用户在设置页自行填写。
    纯逻辑（JSON 解析 / 旧模型映射 / prompt 拼装 / SSE 解析等）在 shared/core.js。 */
 
-importScripts('shared/core.js');
+importScripts('shared/core.js', 'shared/logger.js');
 const OB = globalThis.OB;
+const log = globalThis.OBLog.createLogger('background');
 
 const DEFAULT_BASE_URL = 'https://api.deepseek.com';
 const DEFAULT_MODEL = 'deepseek-v4-flash';
@@ -100,9 +101,13 @@ function postToPort(port, obj) {
 async function streamChatAssist(port, msg, controller) {
   const { cfg, error } = await loadConfig();
   if (error) {
+    log.error('页面助手配置错误', { error: error.error });
     postToPort(port, { type: 'error', error: error.error, detail: error.detail });
     return;
   }
+
+  const t0 = Date.now();
+  log.info('页面助手对话开始', { model: cfg.model, history: (msg.messages || []).length, resumeLen: (cfg.resumeMd || '').length });
 
   const userMessage = OB.buildChatUserMessage({
     title: msg.page?.title,
@@ -138,6 +143,7 @@ async function streamChatAssist(port, msg, controller) {
   } catch (e) {
     clearTimeout(timer);
     clearInterval(keepAlive);
+    log.warn('页面助手请求失败', { ms: Date.now() - t0, error: e?.name === 'AbortError' ? 'TIMEOUT' : 'NETWORK' });
     if (e?.name === 'AbortError') postToPort(port, { type: 'error', error: 'TIMEOUT', detail: '请求超时（120s）' });
     else postToPort(port, { type: 'error', error: 'NETWORK', detail: String(e?.message || e) });
     return;
@@ -147,6 +153,7 @@ async function streamChatAssist(port, msg, controller) {
     const text = (await res.text().catch(() => '')).slice(0, 300);
     clearTimeout(timer);
     clearInterval(keepAlive);
+    log.warn(`页面助手 HTTP ${res.status}`, { ms: Date.now() - t0, detail: text.slice(0, 200) });
     postToPort(port, { type: 'error', error: 'API_ERROR', detail: `HTTP ${res.status}: ${text}` });
     return;
   }
@@ -163,7 +170,9 @@ async function streamChatAssist(port, msg, controller) {
     if (content) {
       postToPort(port, { type: 'delta', text: content });
       postToPort(port, { type: 'done' });
+      log.info('页面助手对话完成（非流式降级）', { ms: Date.now() - t0, textLen: content.length });
     } else {
+      log.warn('页面助手非流式响应无法解析', { ms: Date.now() - t0 });
       postToPort(port, { type: 'error', error: 'API_ERROR', detail: `非流式响应且无法解析：${raw.slice(0, 200)}` });
     }
     return;
@@ -191,7 +200,9 @@ async function streamChatAssist(port, msg, controller) {
       if (sawDone) break;
     }
     postToPort(port, { type: 'done' });
+    log.info('页面助手对话完成', { ms: Date.now() - t0 });
   } catch (e) {
+    log.warn('页面助手流式读取中断', { ms: Date.now() - t0, error: e?.name === 'AbortError' ? 'TIMEOUT' : 'NETWORK' });
     if (e?.name === 'AbortError') postToPort(port, { type: 'error', error: 'TIMEOUT', detail: '请求超时（120s）' });
     else postToPort(port, { type: 'error', error: 'NETWORK', detail: String(e?.message || e) });
   } finally {
@@ -238,8 +249,12 @@ async function loadConfig({ requireResume = true } = {}) {
   };
 }
 
-/* 调 chat/completions，统一错误格式；jsonMode=true 时按 JSON 对象解析返回 */
-async function callChat(cfg, systemPrompt, userMessage, { jsonMode = true } = {}) {
+/* 调 chat/completions，统一错误格式；jsonMode=true 时按 JSON 对象解析返回。
+   label 用于日志区分业务（填写生成/条目规划/简历解析/页面助手）；
+   日志只记模型名/长度/耗时/错误码，不记 Key 与简历正文。 */
+async function callChat(cfg, systemPrompt, userMessage, { jsonMode = true, label = 'chat' } = {}) {
+  const t0 = Date.now();
+  log.debug(`${label} 请求开始`, { model: cfg.model, msgLen: userMessage.length, resumeLen: (cfg.resumeMd || '').length });
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   // 长请求期间每 20s ping 一次，防止 Service Worker 被 Chrome 终止（30s 空闲限制）
@@ -264,7 +279,11 @@ async function callChat(cfg, systemPrompt, userMessage, { jsonMode = true } = {}
       }),
     });
   } catch (e) {
-    if (e?.name === 'AbortError') return { ok: false, error: 'TIMEOUT', detail: '请求超时（120s）' };
+    if (e?.name === 'AbortError') {
+      log.warn(`${label} 请求超时`, { ms: Date.now() - t0 });
+      return { ok: false, error: 'TIMEOUT', detail: '请求超时（120s）' };
+    }
+    log.warn(`${label} 网络错误`, { ms: Date.now() - t0, detail: String(e?.message || e).slice(0, 200) });
     return { ok: false, error: 'NETWORK', detail: String(e?.message || e) };
   } finally {
     clearTimeout(timer);
@@ -273,22 +292,36 @@ async function callChat(cfg, systemPrompt, userMessage, { jsonMode = true } = {}
 
   if (!res.ok) {
     const text = (await res.text().catch(() => '')).slice(0, 300);
+    log.warn(`${label} HTTP ${res.status}`, { ms: Date.now() - t0, detail: text.slice(0, 200) });
     return { ok: false, error: 'API_ERROR', detail: `HTTP ${res.status}: ${text}` };
   }
 
   const data = await res.json();
   const content = (data?.choices?.[0]?.message?.content || '').trim();
-  if (!jsonMode) return { ok: true, text: content };
+  if (!jsonMode) {
+    log.debug(`${label} 请求结束`, { ms: Date.now() - t0, textLen: content.length });
+    return { ok: true, text: content };
+  }
   const obj = OB.parseJsonObject(content);
-  if (!obj) return { ok: false, error: 'BAD_JSON', detail: content.slice(0, 300) };
+  if (!obj) {
+    log.warn(`${label} 返回 JSON 解析失败`, { ms: Date.now() - t0, contentLen: content.length });
+    return { ok: false, error: 'BAD_JSON', detail: content.slice(0, 300) };
+  }
+  log.debug(`${label} 请求结束`, { ms: Date.now() - t0, keys: Object.keys(obj).length });
   return { ok: true, data: obj };
 }
 
 /* 瞬时错误（网络/超时/5xx/JSON 解析失败）自动重试，最多 3 次 */
 async function callChatWithRetry(cfg, systemPrompt, userMessage, opts) {
+  const label = opts?.label || 'chat';
   let last = null;
   for (let attempt = 0; attempt < 3; attempt++) {
-    if (attempt > 0) await new Promise(r => setTimeout(r, 1000 * attempt));
+    if (attempt > 0) {
+      log.info(`${label} 重试第 ${attempt} 次`, {
+        reason: last ? `${last.error}${last.detail ? `：${String(last.detail).slice(0, 120)}` : ''}` : '未知',
+      });
+      await new Promise(r => setTimeout(r, 1000 * attempt));
+    }
     const r = await callChat(cfg, systemPrompt, userMessage, opts);
     if (r.ok) return r;
     last = r;
@@ -303,6 +336,10 @@ async function generateFill(msg) {
   const { cfg, error } = await loadConfig();
   if (error) return error;
 
+  const fieldCount = (msg.fields || []).length;
+  const t0 = Date.now();
+  log.info('生成填写值开始', { fields: fieldCount, model: cfg.model, resumeLen: (cfg.resumeMd || '').length });
+
   const userMessage = OB.buildFillUserMessage({
     title: msg.title,
     url: msg.url,
@@ -312,14 +349,21 @@ async function generateFill(msg) {
     fieldsJson: JSON.stringify(msg.fields, null, 2),
   });
 
-  const r = await callChatWithRetry(cfg, SYSTEM_PROMPT, userMessage);
-  if (!r.ok) return r;
+  const r = await callChatWithRetry(cfg, SYSTEM_PROMPT, userMessage, { label: '填写生成' });
+  if (!r.ok) {
+    log.error('生成填写值失败', { error: r.error, detail: String(r.detail || '').slice(0, 200) });
+    return r;
+  }
+  log.info('生成填写值完成', { ms: Date.now() - t0, fields: fieldCount, values: Object.keys(r.data).length });
   return { ok: true, values: r.data };
 }
 
 async function planEntries(msg) {
   const { cfg, error } = await loadConfig();
   if (error) return error;
+
+  const t0 = Date.now();
+  log.info('条目规划开始', { sections: (msg.sections || []).length, model: cfg.model });
 
   const userMessage = [
     '【我的简历 Markdown】',
@@ -331,8 +375,12 @@ async function planEntries(msg) {
     '请返回 JSON：{ "addClicks": { "s0": 点击次数 } }',
   ].join('\n');
 
-  const r = await callChatWithRetry(cfg, PLAN_PROMPT, userMessage);
-  if (!r.ok) return r;
+  const r = await callChatWithRetry(cfg, PLAN_PROMPT, userMessage, { label: '条目规划' });
+  if (!r.ok) {
+    log.error('条目规划失败', { error: r.error, detail: String(r.detail || '').slice(0, 200) });
+    return r;
+  }
+  log.info('条目规划完成', { ms: Date.now() - t0, addClicks: r.data.addClicks || {} });
   return { ok: true, addClicks: r.data.addClicks || {} };
 }
 
@@ -343,6 +391,9 @@ async function parseResume(msg) {
   const rawText = String(msg.rawText || '').slice(0, 30000).trim();
   if (!rawText) return { ok: false, error: 'EMPTY_FILE', detail: '未能从文件中提取到文本' };
 
+  const t0 = Date.now();
+  log.info('简历解析开始', { rawLen: rawText.length, model: cfg.model });
+
   const userMessage = [
     `【文件名】${msg.fileName || '简历'}`,
     '',
@@ -352,8 +403,12 @@ async function parseResume(msg) {
     '请整理为 Markdown 简历。',
   ].join('\n');
 
-  const r = await callChatWithRetry(cfg, RESUME_PARSE_PROMPT, userMessage, { jsonMode: false });
-  if (!r.ok) return r;
+  const r = await callChatWithRetry(cfg, RESUME_PARSE_PROMPT, userMessage, { jsonMode: false, label: '简历解析' });
+  if (!r.ok) {
+    log.error('简历解析失败', { error: r.error, detail: String(r.detail || '').slice(0, 200) });
+    return r;
+  }
   if (!r.text) return { ok: false, error: 'EMPTY_RESULT', detail: '大模型未返回内容' };
+  log.info('简历解析完成', { ms: Date.now() - t0, mdLen: r.text.length });
   return { ok: true, markdown: r.text };
 }
