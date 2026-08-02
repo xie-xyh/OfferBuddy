@@ -19,7 +19,7 @@
   const filler = OBC.filler;
   const planner = OBC.planner;
   const adapters = OBC.adapters;
-  const { sleep } = OBC.utils;
+  const { sleep, sendMessage } = OBC.utils;
 
   const FILL_DELAY_MS = 160;
 
@@ -72,7 +72,8 @@
         if (await ui.waitIfPaused()) throw { __aborted: true };
 
         ui.setBadge(`生成「${moduleName}」(${b + 1}/${batches.length})…`);
-        const resp = await chrome.runtime.sendMessage({
+        /* sendMessage 带看门狗：消息通道死亡时 resp 为 null，走下方错误路径收尾 */
+        const resp = await sendMessage({
           type: 'GENERATE_FILL',
           url: location.href,
           title: document.title,

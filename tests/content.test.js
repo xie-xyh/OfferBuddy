@@ -121,3 +121,16 @@ test('popup 按依赖顺序注入全部内容脚本（core 最前、content.js �
   assert.ok(idx('content/extractor.js') < idx('content/filler.js'));
   assert.ok(idx('content/adapters.js') < idx('content.js'));
 });
+
+test('恢复填写时徽标立即反馈（不停留在「已暂停」）', () => {
+  assert.match(srcs['content/ui.js'], /继续填写/, '恢复后徽标应立即更新为「继续填写…」');
+});
+
+test('sendMessage 带看门狗超时，消息通道死亡不会永久挂起', () => {
+  assert.match(srcs['content/utils.js'], /function sendMessage\(/, 'utils 缺少 sendMessage 看门狗');
+  assert.match(srcs['content/utils.js'], /Promise\.race/, 'sendMessage 应带超时竞速');
+  assert.match(srcs['content.js'], /sendMessage\(/, 'GENERATE_FILL 应走看门狗 sendMessage');
+  assert.match(srcs['content/planner.js'], /U\.sendMessage\(/, 'PLAN_ENTRIES 应走看门狗 sendMessage');
+  assert.ok(!/await chrome\.runtime\.sendMessage/.test(srcs['content.js'] + srcs['content/planner.js']),
+    '填写链路不应再直接使用无超时的 chrome.runtime.sendMessage');
+});

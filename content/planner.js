@@ -85,7 +85,7 @@
     const sections = findAddableSections(fields, els);
     if (!sections.length) return false;
     ui.setBadge('规划经历条目…');
-    const plan = await chrome.runtime.sendMessage({
+    const plan = await U.sendMessage({
       type: 'PLAN_ENTRIES',
       url: location.href,
       title: document.title,

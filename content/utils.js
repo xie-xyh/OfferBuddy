@@ -196,8 +196,20 @@
     return null;
   }
 
+  /* chrome.runtime.sendMessage 的看门狗版本：消息通道死亡或 Service Worker 未响应时，
+     原生 promise 会永远 hanging，导致填写流程卡死、暂停/继续全部失效。
+     超时后按 null 返回，走调用方的错误路径 graceful 收尾。
+     默认 400s，覆盖 background 最坏重试时长（REQUEST_TIMEOUT_MS 120s × 3 + 退避）。 */
+  function sendMessage(msg, timeoutMs = 400000) {
+    return Promise.race([
+      chrome.runtime.sendMessage(msg),
+      new Promise(resolve => setTimeout(() => resolve(null), timeoutMs)),
+    ]);
+  }
+
   OBC.utils = {
     sleep,
+    sendMessage,
     isVisible,
     textOf,
     shortText,

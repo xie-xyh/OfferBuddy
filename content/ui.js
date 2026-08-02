@@ -56,7 +56,10 @@
       if (!fillCtl) return;
       fillCtl.paused = !fillCtl.paused;
       pauseBtnEl.textContent = fillCtl.paused ? '继续' : '暂停';
+      /* 暂停与恢复都立即刷新徽标：恢复时若循环正在等大模型响应，
+         「继续填写…」能让用户明确知道已恢复，而不是停留在「已暂停」 */
       if (fillCtl.paused) setBadge('已暂停 · 点击「继续」恢复', 'paused');
+      else setBadge('继续填写…', 'working');
     });
     const stopBtn = mk('中断');
     stopBtn.addEventListener('click', () => {
