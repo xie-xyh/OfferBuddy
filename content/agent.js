@@ -83,13 +83,16 @@
     let latest = null;
 
     ui.resetAgentTrace();
-    ui.agentEvent({ phase: '准备', message: '读取并缓存结构化简历' });
-    ui.setBadge('Agent 准备简历…');
-    const prepared = await U.sendMessage({ type: 'PREPARE_AGENT' });
+    ui.agentEvent({ phase: '准备', message: '本地整理简历并观察页面' });
+    ui.setBadge('Agent 本地准备…');
+    const [prepared, initialObservation] = await Promise.all([
+      U.sendMessage({ type: 'PREPARE_AGENT' }),
+      observe(adapter, optionHints),
+    ]);
     if (!prepared || !prepared.ok) return failResult(prepared, '简历准备');
-    ui.agentEvent({ phase: '准备', status: 'success', message: prepared.cached ? '复用结构化简历缓存' : '简历结构化完成' });
+    ui.agentEvent({ phase: '准备', status: 'success', message: prepared.cached ? '复用本地简历缓存' : '本地简历整理完成' });
 
-    latest = await observe(adapter, optionHints);
+    latest = initialObservation;
     if (!latest.fields.length) return failResult({ ok: false, error: 'NO_FIELDS' }, '页面观察');
     ui.agentEvent({ phase: '观察', status: 'success', message: `识别 ${latest.fields.length} 个字段` });
 

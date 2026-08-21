@@ -57,11 +57,13 @@ test('日志不记录敏感信息（Key / 简历正文）', () => {
   }
 });
 
-test('Agent 先缓存结构化简历，再根据当前页面观察规划动作', () => {
+test('Agent 本地缓存 Markdown 板块，不在准备阶段调用模型', () => {
   assert.match(src, /PREPARE_AGENT/, '缺少 Agent 准备消息');
   assert.match(src, /AGENT_PLAN/, '缺少 Agent 规划消息');
   assert.match(src, /resumeProfileHash/, '缺少结构化简历缓存指纹');
-  assert.match(src, /STRUCTURE_RESUME_PROMPT/, '缺少简历结构化提示词');
+  assert.match(src, /buildLocalResumeProfile/, '准备阶段未使用本地 Markdown 解析');
   assert.match(src, /AGENT_PLAN_PROMPT/, '缺少逐轮动作规划提示词');
   assert.match(src, /隐私协议/, 'Agent 不应替用户勾选法律同意项');
+  const ensureFn = src.slice(src.indexOf('async function ensureResumeProfile'), src.indexOf('async function prepareAgent'));
+  assert.ok(!/callChat|fetch\(/.test(ensureFn), '准备简历不应发起模型或网络请求');
 });

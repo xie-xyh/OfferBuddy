@@ -28,7 +28,7 @@ content.js           编排入口：选择适配器 → 启动页面 Agent
 resume-fab.js        悬浮简历按钮（manifest 常驻注入，先于它注入 shared/core.js）
 popup.* / options.*  弹窗 / 设置页（options.html 需引入 shared 三个模块：core / logger / providers）
 shared/core.js       纯逻辑（UMD）
-shared/agent.js      Agent 纯逻辑（观察压缩 / 计划清洗 / 简历缓存指纹，UMD）
+shared/agent.js      Agent 纯逻辑（Markdown 简历本地分块 / 观察压缩 / 计划清洗 / 缓存指纹，UMD）
 shared/logger.js     全链路日志（UMD，挂 OBLog；内存环形缓冲 + 防抖持久化到 storage.local.obLogs；
                      只记长度/数量/错误码/耗时，严禁记 API Key 与简历正文；options 页「运行日志」查看）
 shared/providers.js  厂商预设（UMD；模型列表变更需注明核实日期与来源）

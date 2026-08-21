@@ -1,7 +1,7 @@
 /* OfferBuddy — Service Worker
    职责：读取本地配置与简历 → 构造 prompt → 调用大模型 API（OpenAI 兼容）。
    消息请求：
-   - PREPARE_AGENT（结构化并缓存简历）
+   - PREPARE_AGENT（本地整理并缓存 Markdown 简历）
    - AGENT_PLAN（按当前页面观察规划一轮动作）
    - GENERATE_FILL（生成字段填写值）
    - PLAN_ENTRIES（规划「添加条目」点击次数）
@@ -71,14 +71,6 @@ const RESUME_PARSE_PROMPT = `你是简历解析助手。用户会给你从简历
 2. 【逐字保留原文表述】，不得润色、概括、扩写或改写；仅修正明显的文本提取错误（如断开的单词、多余空格、乱码）。
 3. 原文没有的信息不要编造，直接省略对应板块。
 4. 只输出 Markdown 本身，不要任何解释或代码块标记。`;
-
-const STRUCTURE_RESUME_PROMPT = `你是简历信息结构化引擎。把用户提供的 Markdown 简历和补充资料转换为 JSON 对象，供招聘表单 Agent 使用。
-要求：
-1. 只输出 JSON 对象。建议包含 basics、education、work、internships、projects、skills、awards、languages、certificates、selfSummary 等；不存在的板块可省略，也允许添加贴合原文的字段。
-2. 所有姓名、学校、公司、时间、数字和描述必须来自原文，禁止编造。
-3. 项目描述、职责、成果、自我评价等长文本必须逐字保留原文及换行，不要总结或润色。
-4. 多段经历必须按原文顺序保存在数组中；日期尽量拆成 start/end，同时保留原文 dateText。
-5. 补充资料是用户确认过的填写依据，与简历同等处理。`;
 
 const AGENT_PLAN_PROMPT = `你是招聘表单自动填写 Agent 的规划器。输入包含已结构化的候选人资料，以及浏览器刚刚观察到的当前可交互字段。
 返回纯 JSON：{"actions":[{"index":0,"value":"...","confidence":0.95,"reason":"资料中的对应事实"}]}。
@@ -384,28 +376,22 @@ async function generateFill(msg) {
 }
 
 async function ensureResumeProfile(cfg) {
-  const resumeProfileHash = OBAgent.fingerprint(`agent-profile-v1\n${cfg.resumeMd || ''}\n${cfg.profileNotes || ''}`);
+  const resumeProfileHash = OBAgent.fingerprint(`local-profile-v2\n${cfg.resumeMd || ''}\n${cfg.profileNotes || ''}`);
   const cached = await chrome.storage.local.get(['resumeProfileHash', 'resumeProfile']);
   if (cached.resumeProfileHash === resumeProfileHash && cached.resumeProfile && typeof cached.resumeProfile === 'object') {
     return { ok: true, profile: cached.resumeProfile, cached: true, resumeProfileHash };
   }
 
-  const userMessage = [
-    '【简历 Markdown】', cfg.resumeMd || '', '',
-    '【补充资料】', cfg.profileNotes || '（无）', '',
-    '请结构化为 JSON。',
-  ].join('\n');
-  const r = await callChatWithRetry(cfg, STRUCTURE_RESUME_PROMPT, userMessage, { label: 'Agent 简历结构化' });
-  if (!r.ok) return r;
-  await chrome.storage.local.set({ resumeProfileHash, resumeProfile: r.data });
-  return { ok: true, profile: r.data, cached: false, resumeProfileHash };
+  const profile = OBAgent.buildLocalResumeProfile(cfg.resumeMd, cfg.profileNotes);
+  await chrome.storage.local.set({ resumeProfileHash, resumeProfile: profile });
+  return { ok: true, profile, cached: false, resumeProfileHash };
 }
 
 async function prepareAgent() {
   const { cfg, error } = await loadConfig();
   if (error) return error;
   const r = await ensureResumeProfile(cfg);
-  if (r.ok) log.info('Agent 简历就绪', { cached: r.cached, profileHash: r.resumeProfileHash });
+  if (r.ok) log.info('Agent 本地简历就绪', { cached: r.cached, profileHash: r.resumeProfileHash });
   return r.ok ? { ok: true, cached: r.cached } : r;
 }
 

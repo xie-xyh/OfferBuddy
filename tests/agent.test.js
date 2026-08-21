@@ -45,3 +45,29 @@ test('下拉占位文案应视为空值', () => {
   }
   assert.equal(agent.isEmptyValue('本科'), false);
 });
+
+test('Markdown 简历在本地拆成板块并逐字保留内容', () => {
+  const markdown = [
+    '# 张三',
+    '电话：13800000000',
+    '## 教育经历',
+    '**上海大学**',
+    '- 专业：计算机科学',
+    '## 项目经历',
+    '**OfferBuddy**',
+    '- 负责浏览器自动填写。',
+  ].join('\n');
+  const profile = agent.buildLocalResumeProfile(markdown, '期望城市：上海');
+  assert.equal(profile.format, 'markdown-sections-v1');
+  assert.equal(profile.sections.length, 3);
+  assert.equal(profile.sections[1].title, '教育经历');
+  assert.match(profile.sections[1].content, /\*\*上海大学\*\*/);
+  assert.equal(profile.notes, '期望城市：上海');
+  assert.equal(profile.sourceLength, markdown.length);
+});
+
+test('无 Markdown 标题的简历也能生成完整本地资料', () => {
+  const markdown = '姓名：张三\n学校：上海大学\n项目：OfferBuddy';
+  const profile = agent.buildLocalResumeProfile(markdown, '');
+  assert.deepEqual(profile.sections, [{ title: '简历', content: markdown }]);
+});

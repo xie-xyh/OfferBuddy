@@ -9,7 +9,7 @@
   </p>
   <p>
     <img src="https://img.shields.io/badge/Chrome-Manifest_V3-4285F4?logo=googlechrome&logoColor=white" alt="Chrome Manifest V3" />
-    <img src="https://img.shields.io/badge/version-0.15.0-0E8A66" alt="version 0.15.0" />
+    <img src="https://img.shields.io/badge/version-0.16.0-0E8A66" alt="version 0.16.0" />
     <img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License" />
   </p>
 </div>
@@ -30,7 +30,7 @@ OfferBuddy 把这部分杂活接过去。你照常打开岗位页面，点一下
 
 PDF、DOCX、Markdown 和 TXT 都可以直接导入。碰到「添加教育经历」这类按钮，它会按简历里的段数补齐条目。页面上已经填过的内容默认跳过，最后仍然空着的必填项会单独标出来。
 
-首次填写时，OfferBuddy 会把简历结构化并缓存在本机。之后由页面 Agent 按「观察当前字段 → 规划可靠动作 → 逐项填写 → 读取 DOM 校验」循环执行；遇到自定义下拉时才打开并读取真实选项，页面出现联动字段后会重新观察，而不是拿一份静态 DOM 快照一次性灌值。
+OfferBuddy 会在本地按 Markdown 标题整理并缓存简历板块，不再在填写前额外等待一次模型“结构化简历”。页面 Agent 随后按「观察当前字段 → 规划可靠动作 → 逐项填写 → 读取 DOM 校验」循环执行；遇到自定义下拉时才打开并读取真实选项，页面出现联动字段后会重新观察，而不是拿一份静态 DOM 快照一次性灌值。
 
 模型也由你自己选。DeepSeek、OpenAI、Kimi、GLM、通义千问都能直接配置，也可以接入其他 OpenAI 兼容接口。
 

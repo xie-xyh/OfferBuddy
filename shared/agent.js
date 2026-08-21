@@ -54,5 +54,48 @@
     return !s || /^(请选择(?:一项)?|select|please select|choose|请选择后输入)$/.test(s);
   }
 
-  return { fingerprint, compactObservations, normalizePlan, remainingObservations, isEmptyValue };
+  /* 简历在上传阶段已经整理为 Markdown；填写前只需本地按标题切块，
+     不再为了得到另一份 JSON 重复调用模型。content 保留原文，避免长描述被改写。 */
+  function buildLocalResumeProfile(markdown, notes) {
+    const source = String(markdown || '').replace(/\r\n?/g, '\n').trim();
+    const lines = source.split('\n');
+    const sections = [];
+    let title = '';
+    let content = [];
+    let sawHeading = false;
+
+    const flush = () => {
+      const body = content.join('\n').trim();
+      if (title || body) sections.push({ title: title || '基本信息', content: body });
+    };
+
+    for (const line of lines) {
+      const heading = line.match(/^#{1,6}\s+(.+?)\s*#*\s*$/);
+      if (!heading) {
+        content.push(line);
+        continue;
+      }
+      flush();
+      sawHeading = true;
+      title = heading[1].trim();
+      content = [];
+    }
+    flush();
+
+    return {
+      format: 'markdown-sections-v1',
+      sections: sawHeading && sections.length ? sections : [{ title: '简历', content: source }],
+      notes: String(notes || '').trim(),
+      sourceLength: source.length,
+    };
+  }
+
+  return {
+    fingerprint,
+    compactObservations,
+    normalizePlan,
+    remainingObservations,
+    isEmptyValue,
+    buildLocalResumeProfile,
+  };
 });
