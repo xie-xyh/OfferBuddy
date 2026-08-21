@@ -579,9 +579,12 @@
       fabPos = changes.fabPos.newValue || null;
       applyFabPosition();
     }
-    if ('resumeMd' in changes && panelEl && taEl && taEl.value === loadedValue) {
-      loadedValue = changes.resumeMd.newValue || '';
-      taEl.value = loadedValue;
+    if ('resumeMd' in changes && panelEl && taEl) {
+      const merged = OB.reconcileExternalTextUpdate(taEl.value, loadedValue, changes.resumeMd.newValue);
+      loadedValue = merged.baseline;
+      taEl.value = merged.value;
+      if (merged.conflict) setStatus('其他页面已更新，当前未保存内容未覆盖');
+      else if (merged.applied && panelEl.style.display !== 'none') setStatus('已同步最新简历 ✓');
     }
   });
 

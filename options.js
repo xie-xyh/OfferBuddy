@@ -11,6 +11,8 @@ const $ = id => document.getElementById(id);
 
 let apiKeys = {};          // { deepseek: 'sk-...', openai: '...' } 内存缓存，保存时统一写回
 let currentProvider = 'deepseek';
+let loadedResumeMd = '';
+let loadedProfileNotes = '';
 
 /* ---------- 初始化 ---------- */
 
@@ -33,9 +35,11 @@ async function load() {
     keepBaseUrl: cfg.baseUrl || undefined,
     keepModel: cfg.model || undefined,
   });
-  $('resume-md').value = cfg.resumeMd || '';
+  loadedResumeMd = cfg.resumeMd || '';
+  loadedProfileNotes = cfg.profileNotes || '';
+  $('resume-md').value = loadedResumeMd;
   $('extra-instructions').value = cfg.extraInstructions || '';
-  $('profile-notes').value = cfg.profileNotes || '';
+  $('profile-notes').value = loadedProfileNotes;
   updateResumeCount();
   setResumeMode(!$('resume-md').value.trim()); // 有简历 → 预览；无简历 → 直接编辑
   refreshOverview();
@@ -200,9 +204,50 @@ $('save').addEventListener('click', async () => {
     $('save-status').textContent = `${result.message}，已取消保存`;
     return;
   }
+  loadedResumeMd = $('resume-md').value;
+  loadedProfileNotes = $('profile-notes').value;
   $('save-status').className = 'status success';
   $('save-status').textContent = '已保存 ✓';
   setTimeout(() => { $('save-status').textContent = ''; }, 2000);
+});
+
+/* 页面悬浮助手与设置页共用同一份 storage。设置页已打开时也实时刷新；
+   若用户正在设置页编辑，保留未保存内容并明确提示冲突。 */
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'local') return;
+  let synced = false;
+  let conflict = false;
+  if ('resumeMd' in changes) {
+    const merged = OB.reconcileExternalTextUpdate(
+      $('resume-md').value, loadedResumeMd, changes.resumeMd.newValue,
+    );
+    loadedResumeMd = merged.baseline;
+    $('resume-md').value = merged.value;
+    conflict ||= merged.conflict;
+    synced ||= merged.applied;
+    if (merged.applied) {
+      updateResumeCount();
+      refreshOverview();
+      if (!resumeEditing) renderResumeView();
+    }
+  }
+  if ('profileNotes' in changes) {
+    const merged = OB.reconcileExternalTextUpdate(
+      $('profile-notes').value, loadedProfileNotes, changes.profileNotes.newValue,
+    );
+    loadedProfileNotes = merged.baseline;
+    $('profile-notes').value = merged.value;
+    conflict ||= merged.conflict;
+    synced ||= merged.applied;
+  }
+  if (conflict) {
+    $('save-status').className = 'status error';
+    $('save-status').textContent = '网页助手已更新；当前有未保存编辑，未自动覆盖';
+  } else if (synced) {
+    $('save-status').className = 'status success';
+    $('save-status').textContent = '已同步网页助手的最新内容 ✓';
+    setTimeout(() => { $('save-status').textContent = ''; }, 2500);
+  }
 });
 
 /* ---------- Key 显示 / 测试连接 ---------- */

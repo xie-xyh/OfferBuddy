@@ -332,3 +332,17 @@ test('buildApiStoragePatch: 手动保存时允许暂不配置 Key', () => {
     model: 'deepseek-v4-flash',
   });
 });
+
+/* ---------- reconcileExternalTextUpdate ---------- */
+
+test('外部文档变更：本地未编辑时应立即同步', () => {
+  assert.deepEqual(OB.reconcileExternalTextUpdate('旧简历', '旧简历', '新简历'), {
+    value: '新简历', baseline: '新简历', applied: true, conflict: false,
+  });
+});
+
+test('外部文档变更：本地有未保存编辑时不覆盖并标记冲突', () => {
+  assert.deepEqual(OB.reconcileExternalTextUpdate('我正在改', '旧简历', '网页插件的新简历'), {
+    value: '我正在改', baseline: '网页插件的新简历', applied: false, conflict: true,
+  });
+});

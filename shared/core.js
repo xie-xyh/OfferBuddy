@@ -236,6 +236,21 @@
     };
   }
 
+  /* storage.onChanged 到达时的文本合并策略：本地仍等于上次已读值时可安全覆盖；
+     本地有未保存改动时保留当前文本并报冲突，避免跨页同步造成丢稿。 */
+  function reconcileExternalTextUpdate(currentValue, loadedValue, incomingValue) {
+    const current = String(currentValue || '');
+    const loaded = String(loadedValue || '');
+    const incoming = String(incomingValue || '');
+    const applied = current === loaded || current === incoming;
+    return {
+      value: applied ? incoming : current,
+      baseline: incoming,
+      applied,
+      conflict: !applied,
+    };
+  }
+
   return {
     norm,
     digitsOf,
@@ -256,5 +271,6 @@
     LEGACY_MODEL_MAP,
     resolveModel,
     buildApiStoragePatch,
+    reconcileExternalTextUpdate,
   };
 });
