@@ -175,6 +175,19 @@
   let chatViewEl = null;
   let tabBtns = {};
 
+  /* textarea 在重新赋值后默认把光标放到文末，focus 会连带滚到底部。
+     打开简历面板应作为「从头阅读」，因此在布局完成后再次固定顶部位置。 */
+  function resetResumeViewport() {
+    if (!taEl) return;
+    taEl.setSelectionRange(0, 0);
+    taEl.scrollTop = 0;
+    requestAnimationFrame(() => {
+      if (!taEl) return;
+      taEl.setSelectionRange(0, 0);
+      taEl.scrollTop = 0;
+    });
+  }
+
   function switchTab(tab) {
     activeTab = tab;
     resumeViewEl.style.display = tab === 'resume' ? 'flex' : 'none';
@@ -198,7 +211,11 @@
       statusEl.textContent = '';
       placePanel();
       panelEl.style.display = 'flex';
-      (activeTab === 'chat' ? chatInputEl : taEl).focus();
+      if (activeTab === 'chat') chatInputEl.focus();
+      else {
+        taEl.focus({ preventScroll: true });
+        resetResumeViewport();
+      }
     } else {
       panelEl.style.display = 'none';
     }

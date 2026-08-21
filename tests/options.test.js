@@ -25,3 +25,11 @@ test('设置页点击简历「完成」会立即保存，不依赖底部总保�
   const toggle = src.slice(src.indexOf("$('resume-toggle').addEventListener"), src.indexOf('/* ---------- 简历字数'));
   assert.match(toggle, /saveResumeDocument/, '「完成」没有保存简历');
 });
+
+test('每次打开悬浮简历都从文档顶部展示', () => {
+  assert.match(fabSrc, /function resetResumeViewport/);
+  assert.match(fabSrc, /scrollTop\s*=\s*0/);
+  assert.match(fabSrc, /setSelectionRange\(0,\s*0\)/);
+  const open = fabSrc.slice(fabSrc.indexOf('async function togglePanel'), fabSrc.indexOf('/* ---------- 助手'));
+  assert.match(open, /resetResumeViewport/, '打开面板时没有恢复到简历顶部');
+});
