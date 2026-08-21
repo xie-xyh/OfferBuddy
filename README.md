@@ -9,7 +9,7 @@
   </p>
   <p>
     <img src="https://img.shields.io/badge/Chrome-Manifest_V3-4285F4?logo=googlechrome&logoColor=white" alt="Chrome Manifest V3" />
-    <img src="https://img.shields.io/badge/version-0.16.0-0E8A66" alt="version 0.16.0" />
+    <img src="https://img.shields.io/badge/version-0.16.1-0E8A66" alt="version 0.16.1" />
     <img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License" />
   </p>
 </div>
@@ -62,7 +62,7 @@ git clone git@github.com:xie-xyh/OfferBuddy.git
 
 ### 4. 打开岗位页面，开始填写
 
-打开投递页面，点击扩展图标，再点「自动填写本页」。页面右上角会显示 Agent 当前处于观察、规划、执行还是校验阶段；点击「详情」可展开逐步轨迹。填好的字段出现绿色描边，校验失败或仍为空的必填项会标黄提醒。填写过程中可以随时「暂停 / 继续」或「中断」。
+打开投递页面，点击扩展图标，再点「自动填写本页」。页面右上角会显示 Agent 当前处于观察、规划、执行还是校验阶段；点击「详情」可展开逐步轨迹。填好的字段出现绿色描边，校验失败或仍为空的必填项会标黄提醒。填写过程中可以随时「暂停 / 继续」或「中断」；中断会同时取消正在等待的模型请求。
 
 弹窗里还有两个开关：「覆盖已有内容」允许重填已有内容的字段；「页面悬浮简历按钮」控制右下角面板（见下一节）。
 

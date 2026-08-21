@@ -3,6 +3,7 @@
    消息请求：
    - PREPARE_AGENT（本地整理并缓存 Markdown 简历）
    - AGENT_PLAN（按当前页面观察规划一轮动作）
+   - AGENT_CANCEL（按 runId 中止正在进行的模型请求）
    - GENERATE_FILL（生成字段填写值）
    - PLAN_ENTRIES（规划「添加条目」点击次数）
    - PARSE_RESUME（把上传简历的原始文本整理为 Markdown）
@@ -22,6 +23,8 @@ const DEFAULT_BASE_URL = 'https://api.deepseek.com';
 const DEFAULT_MODEL = 'deepseek-v4-flash';
 const REQUEST_TIMEOUT_MS = 120000; // 长简历解析可能超过 60s
 const KEEPALIVE_INTERVAL_MS = 20000; // MV3 Service Worker 30s 无活动会被终止
+const activeAgentControllers = new Map(); // runId → Set<AbortController>
+const cancelledAgentRequests = new Set();
 
 const SYSTEM_PROMPT = `你是招聘网页表单自动填写助手。用户会给你：
 1) 简历（Markdown 格式）
@@ -88,6 +91,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   const handler = msg?.type === 'GENERATE_FILL' ? generateFill
     : msg?.type === 'PREPARE_AGENT' ? prepareAgent
     : msg?.type === 'AGENT_PLAN' ? planAgentActions
+    : msg?.type === 'AGENT_CANCEL' ? cancelAgentRequest
     : msg?.type === 'PLAN_ENTRIES' ? planEntries
     : msg?.type === 'PARSE_RESUME' ? parseResume
     : null;
@@ -269,11 +273,46 @@ async function loadConfig({ requireResume = true } = {}) {
 /* 调 chat/completions，统一错误格式；jsonMode=true 时按 JSON 对象解析返回。
    label 用于日志区分业务（填写生成/条目规划/简历解析/页面助手）；
    日志只记模型名/长度/耗时/错误码，不记 Key 与简历正文。 */
-async function callChat(cfg, systemPrompt, userMessage, { jsonMode = true, label = 'chat' } = {}) {
+function registerAgentController(requestId, controller) {
+  if (!requestId) return;
+  const controllers = activeAgentControllers.get(requestId) || new Set();
+  controllers.add(controller);
+  activeAgentControllers.set(requestId, controllers);
+}
+
+function unregisterAgentController(requestId, controller) {
+  if (!requestId) return;
+  const controllers = activeAgentControllers.get(requestId);
+  if (!controllers) return;
+  controllers.delete(controller);
+  if (!controllers.size) activeAgentControllers.delete(requestId);
+}
+
+async function cancelAgentRequest(msg) {
+  const requestId = String(msg.runId || '');
+  if (!requestId) return { ok: false, error: 'NO_RUN_ID' };
+  cancelledAgentRequests.add(requestId);
+  const controllers = activeAgentControllers.get(requestId);
+  let canceled = 0;
+  for (const controller of controllers || []) {
+    if (!controller.signal.aborted) {
+      controller.abort('AGENT_CANCELLED');
+      canceled++;
+    }
+  }
+  activeAgentControllers.delete(requestId);
+  setTimeout(() => cancelledAgentRequests.delete(requestId), 300000);
+  log.info('Agent 请求中断', { requestId, canceled });
+  return { ok: true, canceled };
+}
+
+async function callChat(cfg, systemPrompt, userMessage, { jsonMode = true, label = 'chat', requestId = '' } = {}) {
+  if (requestId && cancelledAgentRequests.has(requestId)) return { ok: false, error: 'CANCELLED' };
   const t0 = Date.now();
   log.debug(`${label} 请求开始`, { model: cfg.model, msgLen: userMessage.length, resumeLen: (cfg.resumeMd || '').length });
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  registerAgentController(requestId, controller);
+  const timer = setTimeout(() => controller.abort('TIMEOUT'), REQUEST_TIMEOUT_MS);
   // 长请求期间每 20s ping 一次，防止 Service Worker 被 Chrome 终止（30s 空闲限制）
   const keepAlive = setInterval(() => { chrome.runtime.getPlatformInfo(() => {}); }, KEEPALIVE_INTERVAL_MS);
   let res;
@@ -296,7 +335,11 @@ async function callChat(cfg, systemPrompt, userMessage, { jsonMode = true, label
       }),
     });
   } catch (e) {
-    if (e?.name === 'AbortError') {
+    if (controller.signal.aborted || e?.name === 'AbortError') {
+      if (controller.signal.reason === 'AGENT_CANCELLED' || cancelledAgentRequests.has(requestId)) {
+        log.info(`${label} 已中断`, { ms: Date.now() - t0 });
+        return { ok: false, error: 'CANCELLED' };
+      }
       log.warn(`${label} 请求超时`, { ms: Date.now() - t0 });
       return { ok: false, error: 'TIMEOUT', detail: '请求超时（120s）' };
     }
@@ -305,6 +348,7 @@ async function callChat(cfg, systemPrompt, userMessage, { jsonMode = true, label
   } finally {
     clearTimeout(timer);
     clearInterval(keepAlive);
+    unregisterAgentController(requestId, controller);
   }
 
   if (!res.ok) {
@@ -341,6 +385,10 @@ async function callChatWithRetry(cfg, systemPrompt, userMessage, opts) {
     }
     const r = await callChat(cfg, systemPrompt, userMessage, opts);
     if (r.ok) return r;
+    if (r.error === 'CANCELLED') {
+      if (opts?.requestId) cancelledAgentRequests.delete(opts.requestId);
+      return r;
+    }
     last = r;
     const retryable = ['NETWORK', 'TIMEOUT', 'BAD_JSON'].includes(r.error)
       || (r.error === 'API_ERROR' && /HTTP 5\d\d/.test(r.detail || ''));
@@ -409,7 +457,10 @@ async function planAgentActions(msg) {
     '', '【当前页面 observations JSON】', JSON.stringify(observations),
     '', '【附加填写指令】', cfg.extraInstructions || '（无）',
   ].join('\n');
-  const r = await callChatWithRetry(cfg, AGENT_PLAN_PROMPT, userMessage, { label: `Agent 第 ${Number(msg.round || 1)} 轮规划` });
+  const r = await callChatWithRetry(cfg, AGENT_PLAN_PROMPT, userMessage, {
+    label: `Agent 第 ${Number(msg.round || 1)} 轮规划`,
+    requestId: msg.runId,
+  });
   if (!r.ok) return r;
   return { ok: true, actions: Array.isArray(r.data.actions) ? r.data.actions : [] };
 }
@@ -433,7 +484,7 @@ async function planEntries(msg) {
     '请返回 JSON：{ "addClicks": { "s0": 点击次数 } }',
   ].join('\n');
 
-  const r = await callChatWithRetry(cfg, PLAN_PROMPT, userMessage, { label: '条目规划' });
+  const r = await callChatWithRetry(cfg, PLAN_PROMPT, userMessage, { label: '条目规划', requestId: msg.runId });
   if (!r.ok) {
     log.error('条目规划失败', { error: r.error, detail: String(r.detail || '').slice(0, 200) });
     return r;

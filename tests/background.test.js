@@ -67,3 +67,11 @@ test('Agent 本地缓存 Markdown 板块，不在准备阶段调用模型', () =
   const ensureFn = src.slice(src.indexOf('async function ensureResumeProfile'), src.indexOf('async function prepareAgent'));
   assert.ok(!/callChat|fetch\(/.test(ensureFn), '准备简历不应发起模型或网络请求');
 });
+
+test('Agent 中断会按 runId abort 正在进行的模型请求且不会重试', () => {
+  assert.match(src, /AGENT_CANCEL/, '缺少 Agent 取消消息');
+  assert.match(src, /activeAgentControllers/, '缺少活动请求控制器注册表');
+  assert.match(src, /controller\.abort\(/, '取消消息没有中止 fetch');
+  assert.match(src, /error:\s*'CANCELLED'/, '中止请求没有返回 CANCELLED');
+  assert.match(src, /requestId/, '模型请求没有关联 runId/requestId');
+});

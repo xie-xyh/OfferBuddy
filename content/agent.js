@@ -16,6 +16,11 @@
   const MAX_ROUNDS = 3;
   const ACTION_DELAY_MS = 120;
 
+  function createRunId() {
+    return globalThis.crypto?.randomUUID?.()
+      || `ob-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  }
+
   function stableBase(field) {
     return [field.group || '', field.entry || '', field.part || '', field.label || field.name || field.placeholder || '', field.type || ''].join('|');
   }
@@ -74,6 +79,7 @@
 
   async function run({ adapter, refill = false } = {}) {
     const t0 = Date.now();
+    const runId = createRunId();
     const succeededKeys = new Set();
     const optionHints = new Map();
     const existingKeys = new Set();
@@ -81,14 +87,20 @@
     let filled = 0;
     let rounds = 0;
     let latest = null;
+    const abortedResult = () => ({
+      ok: true, aborted: true, filled, total: latest?.fields.length || 0,
+      skipped, existing: existingKeys.size, requiredEmpty: 0, failedModules: [], rounds,
+    });
 
     ui.resetAgentTrace();
+    ui.setAbortHandler(() => U.sendMessage({ type: 'AGENT_CANCEL', runId }, 3000));
     ui.agentEvent({ phase: '准备', message: '本地整理简历并观察页面' });
     ui.setBadge('Agent 本地准备…');
     const [prepared, initialObservation] = await Promise.all([
       U.sendMessage({ type: 'PREPARE_AGENT' }),
       observe(adapter, optionHints),
     ]);
+    if (await ui.waitIfPaused()) return abortedResult();
     if (!prepared || !prepared.ok) return failResult(prepared, '简历准备');
     ui.agentEvent({ phase: '准备', status: 'success', message: prepared.cached ? '复用本地简历缓存' : '本地简历整理完成' });
 
@@ -98,17 +110,17 @@
 
     ui.setBadge(`观察到 ${latest.fields.length} 个字段${adapter ? ` · ${adapter.site}` : ''}`);
     try {
-      if (await planner.planAndClick(latest.fields, latest.els, ui)) {
+      if (await planner.planAndClick(latest.fields, latest.els, ui, runId)) {
         latest = await observe(adapter, optionHints);
         ui.agentEvent({ phase: '观察', status: 'success', message: `新增条目后识别 ${latest.fields.length} 个字段` });
       }
     } catch (e) {
-      if (e?.__aborted) return { ok: true, aborted: true, filled, total: latest.fields.length, skipped, existing: existingKeys.size, requiredEmpty: 0, failedModules: [], rounds };
+      if (e?.__aborted) return abortedResult();
       throw e;
     }
 
     for (let round = 1; round <= MAX_ROUNDS; round++) {
-      if (await ui.waitIfPaused()) return { ok: true, aborted: true, filled, total: latest.fields.length, skipped, existing: existingKeys.size, requiredEmpty: 0, failedModules: [], rounds };
+      if (await ui.waitIfPaused()) return abortedResult();
       rounds = round;
       latest = await observe(adapter, optionHints);
       let candidates = A.remainingObservations(latest.observations, succeededKeys);
@@ -121,9 +133,10 @@
       ui.setBadge(`Agent 第 ${round}/${MAX_ROUNDS} 轮规划 · ${candidates.length} 个字段`);
       ui.agentEvent({ phase: `第 ${round} 轮`, message: `规划 ${candidates.length} 个可填字段` });
       const resp = await U.sendMessage({
-        type: 'AGENT_PLAN', round, title: document.title, url: location.href,
+        type: 'AGENT_PLAN', runId, round, title: document.title, url: location.href,
         observations: A.compactObservations(candidates),
       });
+      if (await ui.waitIfPaused()) return abortedResult();
       if (!resp || !resp.ok) return failResult(resp, `第 ${round} 轮规划`);
 
       const byIndex = new Map(candidates.map(o => [o.index, o]));
@@ -136,7 +149,7 @@
 
       let progress = 0;
       for (let i = 0; i < actions.length; i++) {
-        if (await ui.waitIfPaused()) return { ok: true, aborted: true, filled, total: latest.fields.length, skipped, existing: existingKeys.size, requiredEmpty: 0, failedModules: [], rounds };
+        if (await ui.waitIfPaused()) return abortedResult();
         const action = actions[i];
         const observation = byIndex.get(action.index);
         if (!observation?.el?.isConnected) continue;

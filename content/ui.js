@@ -118,8 +118,14 @@
     const stopBtn = mk('中断');
     stopBtn.addEventListener('click', () => {
       if (!fillCtl) return;
+      if (fillCtl.aborted) return;
       fillCtl.aborted = true;
       fillCtl.paused = false; // 解除暂停让等待中的循环尽快看到中断
+      setBadge('正在中断…', 'paused');
+      try {
+        const pending = fillCtl.abortHandler?.();
+        if (pending?.catch) pending.catch(() => {});
+      } catch { /* 取消通知失败仍保留本地 aborted 状态 */ }
     });
     wrap.append(pauseBtnEl, stopBtn);
     return wrap;
@@ -156,7 +162,7 @@
   function acquireFill() {
     if (fillRunning) return null;
     fillRunning = true;
-    fillCtl = { paused: false, aborted: false };
+    fillCtl = { paused: false, aborted: false, abortHandler: null };
     showBadgeControls(true);
     return fillCtl;
   }
@@ -173,6 +179,10 @@
     return !fillCtl || fillCtl.aborted;
   }
 
+  function setAbortHandler(handler) {
+    if (fillCtl) fillCtl.abortHandler = typeof handler === 'function' ? handler : null;
+  }
+
   OBC.ui = {
     setBadge,
     hideBadge,
@@ -180,6 +190,7 @@
     acquireFill,
     releaseFill,
     waitIfPaused,
+    setAbortHandler,
     agentEvent,
     resetAgentTrace,
   };

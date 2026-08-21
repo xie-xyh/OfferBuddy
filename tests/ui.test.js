@@ -96,3 +96,15 @@ test('填写中再次领取返回 null（BUSY 防护）', () => {
   assert.equal(ui.acquireFill(), null);
   ui.releaseFill();
 });
+
+test('点击中断会立即执行当前流程注册的取消处理器', () => {
+  ui.acquireFill();
+  ui.setBadge('模型规划中');
+  let canceled = 0;
+  ui.setAbortHandler(() => { canceled++; });
+  const { stopBtn, labelText } = currentBadge();
+  stopBtn.click();
+  assert.equal(canceled, 1);
+  assert.match(labelText(), /正在中断/);
+  ui.releaseFill();
+});

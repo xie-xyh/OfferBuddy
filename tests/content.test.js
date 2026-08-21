@@ -163,6 +163,14 @@ test('页面 Agent 提供可展开的逐步轨迹，但不展示简历值', () =
   assert.match(srcs['content/agent.js'], /Agent 失败/, 'Agent 请求失败时页面徽标应明确收尾');
 });
 
+test('每次填写使用独立 runId，并把中断传到后台请求', () => {
+  const a = srcs['content/agent.js'];
+  assert.match(a, /runId/, 'Agent 缺少运行标识');
+  assert.match(a, /AGENT_CANCEL/, 'Agent 没有向后台发送取消消息');
+  assert.match(a, /setAbortHandler/, 'Agent 没有注册页面中断处理器');
+  assert.match(srcs['content/planner.js'], /runId/, '条目规划请求没有关联运行标识');
+});
+
 test('label 包裹 select 时不把全部选项文本拼进字段名', () => {
   const s = srcs['content/utils.js'];
   assert.match(s, /cloneNode\(true\)/, '应复制 label 后剔除内部控件再读取文本');

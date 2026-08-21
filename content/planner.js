@@ -84,13 +84,14 @@
 
   /* 检测「添加」按钮 → 调 background 规划 → 按次数点击。返回是否有实际点击。
      暂停/中断经 ui.waitIfPaused 检查点生效，中断抛 { __aborted: true }。 */
-  async function planAndClick(fields, els, ui) {
+  async function planAndClick(fields, els, ui, runId = '') {
     const sections = findAddableSections(fields, els);
     log.info('添加按钮检测', { sections: sections.length });
     if (!sections.length) return false;
     ui.setBadge('规划经历条目…');
     const plan = await U.sendMessage({
       type: 'PLAN_ENTRIES',
+      runId,
       url: location.href,
       title: document.title,
       sections: sections.map(({ section, buttonText, sectionTitle, currentFields }) => (
