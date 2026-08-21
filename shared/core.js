@@ -23,15 +23,18 @@
     return !!c && c.length <= 15 && ADD_TEXT_RE.test(c);
   };
 
-  /* 选项匹配：精确 → 包含 → 数字（年龄/年限/年月等）。options 为 [{ text, value?, ... }] */
+  /* 选项匹配：精确 → 包含 → 数字（年龄/年限/年月等）。
+     表格选择器可把每个单元格放入 aliases，匹配任意一格但仍点击整行。 */
   function matchOption(options, value) {
     const v = norm(value);
-    let match = options.find(o => norm(o.text) === v || norm(o.value ?? '') === v);
+    const termsOf = o => [o.text, o.value, ...(Array.isArray(o.aliases) ? o.aliases : [])]
+      .filter(x => x != null && norm(x));
+    let match = options.find(o => termsOf(o).some(term => norm(term) === v));
     if (!match) {
-      match = options.find(o => {
-        const t = norm(o.text);
+      match = options.find(o => termsOf(o).some(term => {
+        const t = norm(term);
         return t.includes(v) || v.includes(t);
-      });
+      }));
     }
     if (!match) {
       const vd = digitsOf(value);

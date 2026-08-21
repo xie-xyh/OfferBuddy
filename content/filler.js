@@ -63,12 +63,38 @@
     return true;
   }
 
+  /* 学校/专业/公司选择常是「打开弹窗 → 搜索 → 点表格行」。
+     只在弹层内找搜索框，不会误写页面上的其他字段。 */
+  async function searchPickerOptions(panel, value) {
+    const input = panel.querySelector?.('input[type="search"], input[role="searchbox"], input[placeholder*="搜索"], input[placeholder*="请输入"], input[placeholder*="search" i]');
+    if (!input || input.disabled || !U.isVisible(input)) return false;
+    input.focus?.();
+    U.setNativeValue(input, value);
+    await U.sleep(300);
+    return true;
+  }
+
+  async function confirmPickerSelection(panel) {
+    if (!panel?.isConnected || !U.isVisible(panel)) return;
+    const buttons = [...panel.querySelectorAll?.('button, [role="button"]') || []].filter(U.isVisible);
+    const confirm = buttons.find(btn => /^(?:确定|确认|完成|选择|ok)$/i.test(String(btn.innerText || '').trim())
+      && !btn.disabled && btn.getAttribute?.('aria-disabled') !== 'true');
+    if (confirm) {
+      confirm.click();
+      await U.sleep(150);
+    }
+  }
+
   async function fillFakeSelectObserved(el, value) {
     const host = el.__host || el;
     const panel = await E.openDropdown(host);
     if (!panel) return { ok: false, reason: '下拉面板未打开', options: [] };
-    const opts = E.readDropdownOptions(panel);
-    const match = matchOption(opts, value);
+    let opts = E.readDropdownOptions(panel);
+    let match = matchOption(opts, value);
+    if (!match && await searchPickerOptions(panel, value)) {
+      opts = E.readDropdownOptions(panel);
+      match = matchOption(opts, value);
+    }
     if (!match) {
       await E.ensureDropdownClosed(host, panel);
       return { ok: false, reason: '没有匹配的真实选项', options: opts.map(o => o.text) };
@@ -76,6 +102,7 @@
     match.el.scrollIntoView({ block: 'center' });
     match.el.click();
     await U.sleep(180);
+    await confirmPickerSelection(panel);
     const selectedState = match.el.getAttribute?.('aria-selected') === 'true'
       || /(^|\s)(checked|selected|active)(\s|$)/i.test(String(match.el.className || ''));
     await E.ensureDropdownClosed(host, panel);
@@ -186,6 +213,7 @@
     fillCheckable,
     fillRichText,
     fillFakeSelect,
+    searchPickerOptions,
     fillCustomRadio,
     readCurrentValue,
     fillAndVerify,

@@ -19,8 +19,10 @@
   const PANEL_WAIT_MS = 350;
   const SKIP_INPUT_TYPES = new Set(['hidden', 'submit', 'button', 'image', 'reset', 'file', 'password']);
   /* 类名 token 形如 el-select / ant-select-selector / select__trigger，排除 selected 之类 */
-  const SELECT_TOKEN_RE = /(^|[-_])select([-_]|$)|combobox|cascader/i;
-  const PANEL_TOKEN_RE = /dropdown|popover|popper|menu|cascader|(^|[-_])select([-_]|$)/i;
+  const SELECT_TOKEN_RE = /(^|[-_])select([-_]|$)|combobox|cascader|picker|chooser/i;
+  const PANEL_TOKEN_RE = /dropdown|popover|popper|menu|cascader|modal|dialog|picker|panel|tree|grid|(^|[-_])select([-_]|$)/i;
+  const POPUP_ROLES = new Set(['listbox', 'menu', 'tree', 'grid', 'dialog']);
+  const OPTION_SELECTOR = '[role="option"], [role="menuitem"], [role="treeitem"], [role="row"], tr, li, [class*="option"], [class*="item"], [class*="Option"], [class*="Item"]';
 
   /* ---------- 伪下拉（div 模拟 select） ---------- */
 
@@ -28,7 +30,8 @@
     let node = el;
     let depth = 0;
     while (node && node !== document.body && depth < 5) {
-      if (node.getAttribute && (node.getAttribute('role') === 'combobox' || node.getAttribute('aria-haspopup') === 'listbox')) {
+      const popup = node.getAttribute && node.getAttribute('aria-haspopup');
+      if (node.getAttribute && (node.getAttribute('role') === 'combobox' || POPUP_ROLES.has(popup))) {
         return node;
       }
       const cls = String(node.className || '');
@@ -42,9 +45,9 @@
   function findFakeSelects() {
     const out = [];
     const hosts = new Set();
-    /* 把 aria-haspopup=listbox 的 div 触发器也纳入，可以覆盖 semi-design / 飞书等自定义 Select。
+    /* 把 aria-haspopup=listbox/dialog/grid/tree 的触发器也纳入，覆盖下拉、表格弹窗与树选择器。
        fakeSelectHost 仍会通过 select/combobox/cascader 类名或 role 过滤，避免把普通菜单抓进来。 */
-    for (const el of document.querySelectorAll('input[readonly], [role="combobox"], [aria-haspopup="listbox"]')) {
+    for (const el of document.querySelectorAll('input[readonly], [role="combobox"], [aria-haspopup="listbox"], [aria-haspopup="dialog"], [aria-haspopup="grid"], [aria-haspopup="tree"]')) {
       if (out.length >= MAX_FAKE_SELECTS) break;
       if (!U.isVisible(el) || el.disabled) continue;
       const host = fakeSelectHost(el);
@@ -57,8 +60,10 @@
   }
 
   function visibleDropdownPanels() {
-    return [...document.querySelectorAll('div, ul')].filter(n => {
+    return [...document.querySelectorAll('div, ul, table, [role="listbox"], [role="menu"], [role="tree"], [role="grid"], [role="dialog"]')].filter(n => {
       if (!U.isVisible(n)) return false;
+      const role = n.getAttribute && n.getAttribute('role');
+      if (POPUP_ROLES.has(role) || (n.tagName || '').toLowerCase() === 'table') return true;
       const cls = String(n.className || '');
       return cls && cls.split(/\s+/).some(t => PANEL_TOKEN_RE.test(t));
     });
@@ -69,7 +74,13 @@
     host.scrollIntoView({ block: 'center' });
     host.click();
     await U.sleep(PANEL_WAIT_MS);
-    return visibleDropdownPanels().find(p => !before.has(p)) || null;
+    /* WAI-ARIA 组件优先通过 aria-controls/owns 精确找弹层，避免页面上
+       其他常驻下拉干扰；其他组件再按「点击后新可见」判定。 */
+    const controlledId = host.getAttribute?.('aria-controls') || host.getAttribute?.('aria-owns');
+    const controlled = controlledId && document.getElementById?.(controlledId);
+    if (controlled && U.isVisible(controlled)) return controlled;
+    const opened = visibleDropdownPanels().filter(p => !before.has(p));
+    return opened.find(p => p.getAttribute?.('role') === 'dialog') || opened[0] || null;
   }
 
   function closeDropdown() {
@@ -96,13 +107,32 @@
   }
 
   function readDropdownOptions(panel) {
-    const items = [...panel.querySelectorAll('[role="option"], li, [class*="option"], [class*="item"], [class*="Option"], [class*="Item"]')]
-      .filter(U.isVisible);
-    const leaves = items.filter(n => !items.some(o => o !== n && n.contains(o)));
+    const items = [...panel.querySelectorAll(OPTION_SELECTOR)]
+      .filter(el => U.isVisible(el)
+        && !el.disabled
+        && el.getAttribute?.('aria-disabled') !== 'true'
+        && !((el.tagName || '').toLowerCase() === 'tr' && el.querySelector?.('th, [role="columnheader"]')));
+    /* option/item 类名容易同时命中外层容器和内层选项；表格行/树节点则保留自身。 */
+    const leaves = items.filter(n => {
+      const role = n.getAttribute?.('role');
+      const tag = (n.tagName || '').toLowerCase();
+      if (role === 'row' || role === 'treeitem' || tag === 'tr') return true;
+      return !items.some(o => o !== n && n.contains(o));
+    });
     const seen = new Set();
     return leaves
-      .map(el => ({ el, text: U.textOf(el) }))
-      .filter(o => o.text && o.text.length <= 50 && !seen.has(o.text) && seen.add(o.text));
+      .map(el => {
+        const role = el.getAttribute?.('role');
+        const tag = (el.tagName || '').toLowerCase();
+        const isRow = role === 'row' || tag === 'tr';
+        const cells = isRow ? [...el.querySelectorAll?.('[role="gridcell"], td') || []] : [];
+        const aliases = cells.map(U.textOf).filter(Boolean);
+        return { el, text: U.textOf(el), aliases };
+      })
+      .filter(o => o.text
+        && o.text.length <= (o.aliases.length ? 180 : 80)
+        && !/^(?:确定|确认|取消|关闭|完成|选择|ok|cancel)$/i.test(o.text)
+        && !seen.has(o.text) && seen.add(o.text));
   }
 
   async function snapshotOptions(el) {

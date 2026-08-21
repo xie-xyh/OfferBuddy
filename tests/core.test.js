@@ -67,6 +67,22 @@ test('matchOption: 无匹配返回 null', () => {
   assert.equal(OB.matchOption(opts(['A', 'B']), 'zzz'), null);
 });
 
+test('matchOption: 表格行可按任意单元格别名精确匹配', () => {
+  const rows = [
+    { text: '上海交通大学 上海 本科', aliases: ['上海交通大学', '上海', '本科'] },
+    { text: '上海师范大学 上海 本科', aliases: ['上海师范大学', '上海', '本科'] },
+  ];
+  assert.equal(OB.matchOption(rows, '上海师范大学'), rows[1]);
+});
+
+test('matchOption: 表格行别名不应因共用城市抢先模糊命中', () => {
+  const rows = [
+    { text: '上海交通大学 上海', aliases: ['上海交通大学', '上海'] },
+    { text: '上海师范大学 上海', aliases: ['上海师范大学', '上海'] },
+  ];
+  assert.equal(OB.matchOption(rows, '上海师范大学'), rows[1]);
+});
+
 /* ---------- assignEntryNumbers ---------- */
 
 test('assignEntryNumbers: 多段经历编号，单段不标', () => {

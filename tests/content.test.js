@@ -183,3 +183,12 @@ test('自定义下拉点击后会读取 DOM 选中态校验', () => {
   assert.match(fn, /readCurrentValue/, '自定义下拉点击后未读取当前值');
   assert.match(fn, /aria-selected/, '自定义下拉未读取选项选中态');
 });
+
+test('点击选择器支持弹窗表格、树和搜索后选中', () => {
+  const ex = srcs['content/extractor.js'];
+  assert.match(ex, /aria-haspopup[^\n]+dialog/, '未识别弹窗型触发器');
+  assert.match(ex, /role="grid"/, '未识别 grid 弹层');
+  assert.match(ex, /role="row"/, '未识别表格行');
+  assert.match(ex, /role="treeitem"/, '未识别树节点');
+  assert.match(srcs['content/filler.js'], /searchPickerOptions/, '未支持在弹窗中搜索再选择');
+});

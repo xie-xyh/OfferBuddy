@@ -14,7 +14,7 @@
   const U = OBC.utils;
 
   const SKIP_INPUT_TYPES = new Set(['hidden', 'submit', 'button', 'image', 'reset', 'file', 'password']);
-  const SELECT_TOKEN_RE = /(^|[-_])select([-_]|$)|combobox|cascader/i;
+  const SELECT_TOKEN_RE = /(^|[-_])select([-_]|$)|combobox|cascader|picker|chooser/i;
 
   /* ---------- 适配器共用辅助 ---------- */
 
@@ -31,7 +31,7 @@
     const tag = (el.tagName || '').toLowerCase();
     if (tag === 'phoenix-select' || tag === 'sd-select') return true;
     if (el.getAttribute && el.getAttribute('role') === 'combobox') return true;
-    if (el.getAttribute && el.getAttribute('aria-haspopup') === 'listbox') return true;
+    if (el.getAttribute && /^(listbox|dialog|grid|tree)$/.test(el.getAttribute('aria-haspopup') || '')) return true;
     if (U.hasClsPrefix(el, 'sd-select')) return true;
     return U.hasClsToken(el, SELECT_TOKEN_RE);
   }
