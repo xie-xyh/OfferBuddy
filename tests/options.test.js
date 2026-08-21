@@ -31,5 +31,37 @@ test('每次打开悬浮简历都从文档顶部展示', () => {
   assert.match(fabSrc, /scrollTop\s*=\s*0/);
   assert.match(fabSrc, /setSelectionRange\(0,\s*0\)/);
   const open = fabSrc.slice(fabSrc.indexOf('async function togglePanel'), fabSrc.indexOf('/* ---------- 助手'));
-  assert.match(open, /resetResumeViewport/, '打开面板时没有恢复到简历顶部');
+  assert.match(open, /setResumeEditorMode/, '打开面板时没有重置简历预览/编辑视口');
+});
+
+test('悬浮简历支持 Markdown 安全预览和编辑模式', () => {
+  assert.match(fabSrc, /marked\.parse/);
+  assert.match(fabSrc, /DOMPurify\.sanitize/);
+  assert.match(fabSrc, /resumePreviewEl/);
+  assert.match(fabSrc, /applyTabEdit/);
+});
+
+test('预览区拖选文字后自动复制', () => {
+  assert.match(fabSrc, /resumePreviewEl\.addEventListener\(['"]mouseup/);
+  assert.match(fabSrc, /getSelection\(\)/);
+  assert.match(fabSrc, /已自动复制选中文字/);
+});
+
+test('Markdown 渲染依赖在常驻与动态注入路径中都先于悬浮组件', () => {
+  const manifest = fs.readFileSync(path.join(__dirname, '..', 'manifest.json'), 'utf8');
+  const background = fs.readFileSync(path.join(__dirname, '..', 'background.js'), 'utf8');
+  const popup = fs.readFileSync(path.join(__dirname, '..', 'popup.js'), 'utf8');
+  for (const code of [manifest, background, popup]) {
+    const markedAt = code.indexOf('vendor/marked.umd.js');
+    const purifyAt = code.indexOf('vendor/purify.min.js');
+    const fabAt = code.lastIndexOf('resume-fab.js');
+    assert.ok(markedAt >= 0 && purifyAt >= 0 && fabAt > markedAt && fabAt > purifyAt);
+  }
+});
+
+test('设置页的简历编辑和 Markdown 预览具有同样的 Tab / 拖选复制行为', () => {
+  const editor = src.slice(src.indexOf("$('resume-md').addEventListener('keydown'"), src.indexOf('/* ---------- 上传简历'));
+  assert.match(editor, /applyTabEdit/);
+  assert.match(src, /\$\('resume-view'\)\.addEventListener\(['"]mouseup/);
+  assert.match(src, /已自动复制选中文字/);
 });

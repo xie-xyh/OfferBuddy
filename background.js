@@ -235,7 +235,7 @@ async function streamChatAssist(port, msg, controller) {
 
 /* 向所有已打开页面补注入悬浮简历按钮；chrome:// 等不可注入页面逐个忽略。
    resume-fab.js 自带防重入（__offerBuddyFabLoaded），重复注入无副作用。 */
-const FAB_FILES = ['shared/core.js', 'resume-fab.js'];
+const FAB_FILES = ['shared/core.js', 'vendor/marked.umd.js', 'vendor/purify.min.js', 'resume-fab.js'];
 async function injectFabIntoOpenTabs() {
   let tabs;
   try { tabs = await chrome.tabs.query({}); } catch { return; }

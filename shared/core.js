@@ -251,6 +251,45 @@
     };
   }
 
+  /* Markdown textarea 的 Tab 编辑。无选区时在光标处插入缩进，Shift+Tab 反缩进；
+     有选区时对覆盖的完整行统一缩进，返回更新后的文本与选区。 */
+  function applyTabEdit(input, rawStart, rawEnd, outdent = false) {
+    const value = String(input || '');
+    const start = Math.max(0, Math.min(value.length, Number(rawStart) || 0));
+    const end = Math.max(start, Math.min(value.length, Number(rawEnd) || 0));
+    if (start === end) {
+      if (!outdent) {
+        return {
+          value: `${value.slice(0, start)}\t${value.slice(end)}`,
+          selectionStart: start + 1,
+          selectionEnd: start + 1,
+        };
+      }
+      const lineStart = value.lastIndexOf('\n', start - 1) + 1;
+      const prefix = value.slice(lineStart, start);
+      const match = prefix.match(/^(?:\t| {1,4})/);
+      if (!match) return { value, selectionStart: start, selectionEnd: end };
+      return {
+        value: value.slice(0, lineStart) + value.slice(lineStart + match[0].length),
+        selectionStart: start - match[0].length,
+        selectionEnd: start - match[0].length,
+      };
+    }
+
+    const blockStart = value.lastIndexOf('\n', start - 1) + 1;
+    let blockEnd = value.indexOf('\n', end);
+    if (blockEnd < 0) blockEnd = value.length;
+    const block = value.slice(blockStart, blockEnd);
+    const changed = block.split('\n').map(line => outdent
+      ? line.replace(/^(?:\t| {1,4})/, '')
+      : `\t${line}`).join('\n');
+    return {
+      value: value.slice(0, blockStart) + changed + value.slice(blockEnd),
+      selectionStart: blockStart,
+      selectionEnd: blockStart + changed.length,
+    };
+  }
+
   return {
     norm,
     digitsOf,
@@ -272,5 +311,6 @@
     resolveModel,
     buildApiStoragePatch,
     reconcileExternalTextUpdate,
+    applyTabEdit,
   };
 });

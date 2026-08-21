@@ -346,3 +346,23 @@ test('外部文档变更：本地有未保存编辑时不覆盖并标记冲突',
     value: '我正在改', baseline: '网页插件的新简历', applied: false, conflict: true,
   });
 });
+
+/* ---------- applyTabEdit ---------- */
+
+test('Markdown 编辑：Tab 在光标处插入缩进并保持光标', () => {
+  assert.deepEqual(OB.applyTabEdit('abc', 1, 1, false), {
+    value: 'a\tbc', selectionStart: 2, selectionEnd: 2,
+  });
+});
+
+test('Markdown 编辑：Tab / Shift+Tab 可缩进和反缩进多行', () => {
+  const indented = OB.applyTabEdit('- A\n- B', 0, 7, false);
+  assert.equal(indented.value, '\t- A\n\t- B');
+  assert.equal(OB.applyTabEdit(indented.value, 0, indented.value.length, true).value, '- A\n- B');
+});
+
+test('Markdown 编辑：Shift+Tab 在行内也会移除行首缩进', () => {
+  assert.deepEqual(OB.applyTabEdit('\titem', 5, 5, true), {
+    value: 'item', selectionStart: 4, selectionEnd: 4,
+  });
+});

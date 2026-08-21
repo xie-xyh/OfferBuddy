@@ -387,6 +387,36 @@ $('resume-toggle').addEventListener('click', async () => {
   setTimeout(() => { $('save-status').textContent = ''; }, 2500);
 });
 
+$('resume-md').addEventListener('keydown', e => {
+  if (e.key !== 'Tab') return;
+  e.preventDefault();
+  const editor = $('resume-md');
+  const edited = OB.applyTabEdit(editor.value, editor.selectionStart, editor.selectionEnd, e.shiftKey);
+  editor.value = edited.value;
+  editor.setSelectionRange(edited.selectionStart, edited.selectionEnd);
+  editor.dispatchEvent(new Event('input', { bubbles: true }));
+});
+
+/* Markdown 预览区中拖选即复制；编辑区不绑定此行为，保留普通文本选择体验。 */
+$('resume-view').addEventListener('mouseup', async () => {
+  const selection = window.getSelection();
+  const view = $('resume-view');
+  if (!selection || selection.isCollapsed) return;
+  if (!view.contains(selection.anchorNode) || !view.contains(selection.focusNode)) return;
+  const text = selection.toString().trim();
+  if (!text) return;
+  let copied = false;
+  try {
+    await navigator.clipboard.writeText(text);
+    copied = true;
+  } catch {
+    try { copied = document.execCommand('copy'); } catch { copied = false; }
+  }
+  $('save-status').className = copied ? 'status success' : 'status error';
+  $('save-status').textContent = copied ? '已自动复制选中文字 ✓' : '自动复制失败';
+  setTimeout(() => { $('save-status').textContent = ''; }, 2000);
+});
+
 /* ---------- 简历字数 ---------- */
 
 function updateResumeCount() {

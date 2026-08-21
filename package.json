@@ -1,6 +1,6 @@
 {
   "name": "offerbuddy",
-  "version": "0.17.3",
+  "version": "0.18.0",
   "private": true,
   "description": "AI 驱动的简历自动填写 Chrome 扩展",
   "scripts": {

@@ -23,6 +23,10 @@
   let btnEl = null;
   let panelEl = null;
   let taEl = null;
+  let resumePreviewEl = null;
+  let resumeEditBtn = null;
+  let resumeSaveBtn = null;
+  let resumeEditing = false;
   let statusEl = null;
   let loadedValue = '';   // 简历 tab 打开时从存储读到的原文，用于判断用户是否正在编辑
   let fabPos = null;      // {x, y} 用户拖到过的位置；null = 默认右下角
@@ -188,6 +192,56 @@
     });
   }
 
+  function styleMarkdownPreview() {
+    if (!resumePreviewEl) return;
+    resumePreviewEl.querySelectorAll('h1,h2,h3,h4,h5,h6').forEach((el, i) => {
+      el.style.cssText = `margin:${i ? '16px' : '4px'} 0 8px;color:#172033;font-weight:700;line-height:1.35;font-size:${i ? 15 : 19}px`;
+    });
+    resumePreviewEl.querySelectorAll('p').forEach(el => { el.style.cssText = 'margin:6px 0;line-height:1.7'; });
+    resumePreviewEl.querySelectorAll('ul,ol').forEach(el => { el.style.cssText = 'margin:7px 0;padding-left:22px'; });
+    resumePreviewEl.querySelectorAll('li').forEach(el => { el.style.cssText = 'margin:3px 0;line-height:1.65'; });
+    resumePreviewEl.querySelectorAll('blockquote').forEach(el => { el.style.cssText = 'margin:8px 0;padding:5px 10px;border-left:3px solid #AAB7D4;background:#F6F8FC;color:#536078'; });
+    resumePreviewEl.querySelectorAll('pre').forEach(el => { el.style.cssText = 'margin:8px 0;padding:9px 10px;overflow:auto;border-radius:7px;background:#F0F2F7;font:12px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace'; });
+    resumePreviewEl.querySelectorAll('code').forEach(el => { if (el.parentElement?.tagName !== 'PRE') el.style.cssText = 'padding:1px 4px;border-radius:4px;background:#F0F2F7;font-family:ui-monospace,SFMono-Regular,Menlo,monospace'; });
+    resumePreviewEl.querySelectorAll('a').forEach(el => {
+      el.style.cssText = 'color:#2E4BD8;text-decoration:underline';
+      el.target = '_blank';
+      el.rel = 'noopener noreferrer';
+    });
+    resumePreviewEl.querySelectorAll('table').forEach(el => { el.style.cssText = 'width:100%;border-collapse:collapse;margin:8px 0;font-size:12px'; });
+    resumePreviewEl.querySelectorAll('th,td').forEach(el => { el.style.cssText = 'padding:5px 7px;border:1px solid #DDE2EC;text-align:left'; });
+  }
+
+  function renderResumeMarkdown() {
+    if (!resumePreviewEl) return;
+    const md = String(taEl?.value || '');
+    if (!md.trim()) {
+      resumePreviewEl.textContent = '还没有简历，点击「编辑」粘贴 Markdown。';
+      resumePreviewEl.style.color = '#8590A6';
+      return;
+    }
+    resumePreviewEl.style.color = '#1C2536';
+    resumePreviewEl.innerHTML = DOMPurify.sanitize(marked.parse(md, { breaks: true }), {
+      FORBID_TAGS: ['script', 'style', 'iframe', 'img', 'video', 'audio', 'source'],
+      FORBID_ATTR: ['style', 'onerror', 'onload'],
+    });
+    styleMarkdownPreview();
+    resumePreviewEl.scrollTop = 0;
+  }
+
+  function setResumeEditorMode(editing) {
+    resumeEditing = !!editing;
+    if (!taEl || !resumePreviewEl) return;
+    taEl.style.display = resumeEditing ? 'block' : 'none';
+    resumePreviewEl.style.display = resumeEditing ? 'none' : 'block';
+    if (resumeEditBtn) resumeEditBtn.textContent = resumeEditing ? '预览' : '编辑';
+    if (resumeSaveBtn) resumeSaveBtn.style.display = resumeEditing ? '' : 'none';
+    if (resumeEditing) {
+      taEl.focus({ preventScroll: true });
+      resetResumeViewport();
+    } else renderResumeMarkdown();
+  }
+
   function switchTab(tab) {
     activeTab = tab;
     resumeViewEl.style.display = tab === 'resume' ? 'flex' : 'none';
@@ -212,10 +266,7 @@
       placePanel();
       panelEl.style.display = 'flex';
       if (activeTab === 'chat') chatInputEl.focus();
-      else {
-        taEl.focus({ preventScroll: true });
-        resetResumeViewport();
-      }
+      else setResumeEditorMode(!loadedValue.trim());
     } else {
       panelEl.style.display = 'none';
     }
@@ -485,25 +536,53 @@
     close.addEventListener('click', () => togglePanel(false));
     head.appendChild(close);
 
-    /* 简历 tab：编辑 + 保存/复制 */
+    /* 简历 tab：Markdown 预览 / 编辑 + 保存/复制 */
     resumeViewEl = document.createElement('div');
     resumeViewEl.style.cssText = 'display:flex;flex-direction:column;flex:1;min-height:0';
+    resumePreviewEl = document.createElement('div');
+    resumePreviewEl.style.cssText = `display:block;flex:1;min-height:0;overflow:auto;padding:12px 16px;color:#1C2536;background:#fff;font:13px/1.65 ${FONT};user-select:text;cursor:text`;
+    resumePreviewEl.addEventListener('mouseup', async () => {
+      const selection = window.getSelection();
+      if (!selection || selection.isCollapsed) return;
+      if (!resumePreviewEl.contains(selection.anchorNode) || !resumePreviewEl.contains(selection.focusNode)) return;
+      const text = selection.toString().trim();
+      if (!text) return;
+      let copied = await copyText(text);
+      if (!copied) {
+        try { copied = document.execCommand('copy'); } catch { copied = false; }
+      }
+      setStatus(copied ? '已自动复制选中文字 ✓' : '自动复制失败');
+    });
     taEl = document.createElement('textarea');
     taEl.spellcheck = false;
     taEl.placeholder = '还没有简历。粘贴 Markdown 后点「保存」，或在扩展设置页上传文件解析。';
-    taEl.style.cssText = 'flex:1;border:none;outline:none;resize:none;padding:12px 14px;font:12.5px/1.65 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#1C2536;background:#fff';
+    taEl.style.cssText = 'display:none;flex:1;border:none;outline:none;resize:none;padding:12px 14px;tab-size:4;font:12.5px/1.65 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#1C2536;background:#fff';
+    taEl.addEventListener('keydown', e => {
+      if (e.key !== 'Tab') return;
+      e.preventDefault();
+      const edited = OB.applyTabEdit(taEl.value, taEl.selectionStart, taEl.selectionEnd, e.shiftKey);
+      taEl.value = edited.value;
+      taEl.setSelectionRange(edited.selectionStart, edited.selectionEnd);
+      taEl.dispatchEvent(new Event('input', { bubbles: true }));
+    });
     const foot = document.createElement('div');
     foot.style.cssText = 'display:flex;align-items:center;gap:8px;flex:none;padding:8px 12px;border-top:1px solid #E7EAF0';
     const btnCss = `border:none;border-radius:8px;padding:6px 14px;cursor:pointer;font:12.5px/1.4 ${FONT}`;
-    const save = document.createElement('button');
-    save.type = 'button';
-    save.textContent = '保存';
-    save.style.cssText = `${btnCss};background:#2E4BD8;color:#fff`;
-    save.addEventListener('click', async () => {
+    resumeEditBtn = document.createElement('button');
+    resumeEditBtn.type = 'button';
+    resumeEditBtn.textContent = '编辑';
+    resumeEditBtn.style.cssText = `${btnCss};background:#F0F2F7;color:#1C2536`;
+    resumeEditBtn.addEventListener('click', () => setResumeEditorMode(!resumeEditing));
+    resumeSaveBtn = document.createElement('button');
+    resumeSaveBtn.type = 'button';
+    resumeSaveBtn.textContent = '保存';
+    resumeSaveBtn.style.cssText = `${btnCss};background:#2E4BD8;color:#fff`;
+    resumeSaveBtn.addEventListener('click', async () => {
       await safeChrome(() => chrome.storage.local.set({ resumeMd: taEl.value }));
       if (dead) return;
       loadedValue = taEl.value;
-      setStatus('已保存 ✓');
+      setResumeEditorMode(false);
+      setStatus('已保存并渲染 ✓');
     });
     const copy = document.createElement('button');
     copy.type = 'button';
@@ -514,8 +593,8 @@
     });
     statusEl = document.createElement('span');
     statusEl.style.cssText = 'margin-left:auto;font-size:12px;color:#0E8A66';
-    foot.append(save, copy, statusEl);
-    resumeViewEl.append(taEl, foot);
+    foot.append(resumeEditBtn, resumeSaveBtn, copy, statusEl);
+    resumeViewEl.append(resumePreviewEl, taEl, foot);
 
     /* 助手 tab：消息列表 + 输入行 */
     chatViewEl = document.createElement('div');
@@ -562,7 +641,7 @@
     } else {
       btnEl?.remove();
       panelEl?.remove();
-      btnEl = panelEl = taEl = statusEl = chatListEl = chatInputEl = chatSendEl = null;
+      btnEl = panelEl = taEl = resumePreviewEl = resumeEditBtn = resumeSaveBtn = statusEl = chatListEl = chatInputEl = chatSendEl = null;
       resumeViewEl = chatViewEl = null;
       tabBtns = {};
     }
@@ -601,7 +680,10 @@
       loadedValue = merged.baseline;
       taEl.value = merged.value;
       if (merged.conflict) setStatus('其他页面已更新，当前未保存内容未覆盖');
-      else if (merged.applied && panelEl.style.display !== 'none') setStatus('已同步最新简历 ✓');
+      else if (merged.applied) {
+        if (!resumeEditing) renderResumeMarkdown();
+        if (panelEl.style.display !== 'none') setStatus('已同步最新简历 ✓');
+      }
     }
   });
 

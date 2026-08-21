@@ -110,7 +110,10 @@ $('show-fab').addEventListener('change', async e => {
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     if (tab?.id && /^https?:/.test(tab.url || '')) {
-      await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['shared/core.js', 'resume-fab.js'] });
+      await chrome.scripting.executeScript({
+        target: { tabId: tab.id },
+        files: ['shared/core.js', 'vendor/marked.umd.js', 'vendor/purify.min.js', 'resume-fab.js'],
+      });
     }
   } catch { /* 当前页不可注入则等下次加载 */ }
 });

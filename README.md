@@ -9,7 +9,7 @@
   </p>
   <p>
     <img src="https://img.shields.io/badge/Chrome-Manifest_V3-4285F4?logo=googlechrome&logoColor=white" alt="Chrome Manifest V3" />
-    <img src="https://img.shields.io/badge/version-0.17.3-0E8A66" alt="version 0.17.3" />
+    <img src="https://img.shields.io/badge/version-0.18.0-0E8A66" alt="version 0.18.0" />
     <img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License" />
   </p>
 </div>
@@ -72,7 +72,7 @@ git clone git@github.com:xie-xyh/OfferBuddy.git
 
 每个页面右下角都有一枚圆角 logo 按钮，点开是一块双 tab 面板。在这里修改并保存简历后，其他已打开的页面和扩展设置会实时同步；如果目标页正有未保存编辑，会保留草稿并提示冲突：
 
-- **简历**：随时查看、编辑或复制自己的简历 Markdown，保存后下次填写直接生效；
+- **简历**：以 Markdown 预览或编辑简历，编辑器支持 Tab / Shift+Tab 缩进；预览中拖选文字会自动复制，保存后下次填写直接生效；
 - **助手**：表单遇到简历里没有现成答案的内容，直接对话让它按简历填写。成稿可以一键插入聚焦的表单字段、复制，或存入「补充资料」让之后的自动填写把它当作依据。代写创作的内容会单独标注，确认后再使用。
 
 不需要时，可以在扩展弹窗里关掉悬浮按钮。
