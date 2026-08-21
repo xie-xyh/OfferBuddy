@@ -352,7 +352,40 @@ function setResumeMode(editing) {
   if (!editing) renderResumeView();
 }
 
-$('resume-toggle').addEventListener('click', () => setResumeMode(!resumeEditing));
+/* 简历是独立文档：「完成」直接保存它，不依赖 API 配置、主机权限或页面底部的总保存。 */
+async function saveResumeDocument() {
+  const resumeMd = $('resume-md').value;
+  try {
+    await chrome.storage.local.set({ resumeMd });
+    loadedResumeMd = resumeMd;
+    refreshOverview();
+    return true;
+  } catch (e) {
+    $('save-status').className = 'status error';
+    $('save-status').textContent = `简历保存失败：${e?.message || e}`;
+    return false;
+  }
+}
+
+$('resume-toggle').addEventListener('click', async () => {
+  if (!resumeEditing) {
+    setResumeMode(true);
+    return;
+  }
+  const button = $('resume-toggle');
+  button.disabled = true;
+  button.textContent = '保存中…';
+  const saved = await saveResumeDocument();
+  button.disabled = false;
+  if (!saved) {
+    button.textContent = '完成';
+    return;
+  }
+  setResumeMode(false);
+  $('save-status').className = 'status success';
+  $('save-status').textContent = '简历已保存并同步 ✓';
+  setTimeout(() => { $('save-status').textContent = ''; }, 2500);
+});
 
 /* ---------- 简历字数 ---------- */
 
@@ -423,7 +456,7 @@ function applyImport(mode) {
   hideImportBar();
   updateResumeCount();
   refreshOverview();
-  setUploadStatus('success', '已导入，确认无误后点保存');
+  setUploadStatus('success', '已导入，确认无误后点「完成」即可保存');
 }
 
 $('import-overwrite').addEventListener('click', () => applyImport('overwrite'));

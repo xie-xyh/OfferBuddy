@@ -18,3 +18,10 @@ test('多个网页上的悬浮助手同步简历且不覆盖未保存编辑', ()
   assert.match(fabSrc, /reconcileExternalTextUpdate/);
   assert.match(fabSrc, /未保存内容未覆盖/);
 });
+
+test('设置页点击简历「完成」会立即保存，不依赖底部总保存', () => {
+  assert.match(src, /async function saveResumeDocument/);
+  assert.match(src, /chrome\.storage\.local\.set\(\{\s*resumeMd\s*[,}:]/);
+  const toggle = src.slice(src.indexOf("$('resume-toggle').addEventListener"), src.indexOf('/* ---------- 简历字数'));
+  assert.match(toggle, /saveResumeDocument/, '「完成」没有保存简历');
+});

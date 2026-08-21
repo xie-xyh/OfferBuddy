@@ -9,7 +9,7 @@
   </p>
   <p>
     <img src="https://img.shields.io/badge/Chrome-Manifest_V3-4285F4?logo=googlechrome&logoColor=white" alt="Chrome Manifest V3" />
-    <img src="https://img.shields.io/badge/version-0.17.1-0E8A66" alt="version 0.17.1" />
+    <img src="https://img.shields.io/badge/version-0.17.2-0E8A66" alt="version 0.17.2" />
     <img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License" />
   </p>
 </div>
@@ -58,7 +58,7 @@ git clone git@github.com:xie-xyh/OfferBuddy.git
 
 ![导入并检查简历](docs/images/import-resume.png)
 
-解析完成后先检查内容，再点击保存。你也可以直接粘贴已经整理好的内容。
+解析完成后先检查内容，再点击简历区右上角的「完成」，简历会立即保存并同步到页面悬浮助手。你也可以直接粘贴已经整理好的内容。
 
 ### 4. 打开岗位页面，开始填写
 
