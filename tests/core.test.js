@@ -185,6 +185,17 @@ test('clampFabPos: 越界钳回视口内（含负值与非法值）', () => {
   assert.deepEqual(OB.clampFabPos(undefined, null, 800, 600), { x: 4, y: 4 });
 });
 
+/* ---------- updatePageScrollCache ---------- */
+
+test('页面滚动缓存：按页面隔离、归一位置并保留最近页面', () => {
+  let cache = OB.updatePageScrollCache({}, 'page-a', { resumePreview: 120.8, resumeEditor: -2 }, 2, 10);
+  cache = OB.updatePageScrollCache(cache, 'page-b', { chat: 88 }, 2, 20);
+  cache = OB.updatePageScrollCache(cache, 'page-c', { resumePreview: 9 }, 2, 30);
+  assert.equal(cache['page-a'], undefined, '超过上限后应淘汰最旧页面');
+  assert.deepEqual(cache['page-b'], { resumePreview: 0, resumeEditor: 0, chat: 88, updatedAt: 20 });
+  assert.deepEqual(cache['page-c'], { resumePreview: 9, resumeEditor: 0, chat: 0, updatedAt: 30 });
+});
+
 /* ---------- buildFillUserMessage ---------- */
 
 test('buildFillUserMessage: 补充资料出现在简历之后、字段 JSON 之前', () => {

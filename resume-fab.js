@@ -17,6 +17,8 @@
   const OB = globalThis.OB;
   const BTN_ID = 'ob-resume-fab';
   const PANEL_ID = 'ob-resume-panel';
+  const SCROLL_CACHE_KEY = 'fabPageScrollCache';
+  const SCROLL_CACHE_LIMIT = 50;
   const BTN_SIZE = 40;
   const FONT = '-apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
 
@@ -32,6 +34,7 @@
   let fabPos = null;      // {x, y} 用户拖到过的位置；null = 默认右下角
   let drag = null;        // 拖拽中的临时状态
   let suppressClick = false; // 拖拽结束的 mouseup 后会紧跟一次 click，需吞掉
+  let pageScrollCache = {}; // 完整页面地址 → 简历预览/编辑/助手的滚动位置
 
   /* 助手 tab 状态（聊天历史只存内存，刷新清空） */
   let activeTab = 'resume';
@@ -178,8 +181,53 @@
   let chatViewEl = null;
   let tabBtns = {};
 
+  function currentPageKey() {
+    return `${location.origin}${location.pathname}${location.search}${location.hash}`;
+  }
+
+  function capturePanelScroll() {
+    return {
+      resumePreview: resumePreviewEl?.scrollTop || 0,
+      resumeEditor: taEl?.scrollTop || 0,
+      chat: chatListEl?.scrollTop || 0,
+    };
+  }
+
+  function savePanelScroll() {
+    const pageKey = currentPageKey();
+    const state = capturePanelScroll();
+    pageScrollCache = OB.updatePageScrollCache(
+      pageScrollCache,
+      pageKey,
+      state,
+      SCROLL_CACHE_LIMIT,
+    );
+    /* 写入前合并 storage 最新值，避免多个招聘页面同时打开时互相覆盖缓存。 */
+    safeChrome(async () => {
+      const cfg = await chrome.storage.local.get(SCROLL_CACHE_KEY);
+      pageScrollCache = OB.updatePageScrollCache(
+        cfg?.[SCROLL_CACHE_KEY] || pageScrollCache,
+        pageKey,
+        state,
+        SCROLL_CACHE_LIMIT,
+      );
+      await chrome.storage.local.set({ [SCROLL_CACHE_KEY]: pageScrollCache });
+    });
+  }
+
+  function restorePanelScroll() {
+    const saved = pageScrollCache[currentPageKey()] || {};
+    const apply = () => {
+      if (resumePreviewEl) resumePreviewEl.scrollTop = saved.resumePreview || 0;
+      if (taEl) taEl.scrollTop = saved.resumeEditor || 0;
+      if (chatListEl) chatListEl.scrollTop = saved.chat || 0;
+    };
+    apply();
+    requestAnimationFrame(apply); // Markdown 渲染和输入框 focus 完成后再恢复一次
+  }
+
   /* textarea 在重新赋值后默认把光标放到文末，focus 会连带滚到底部。
-     打开简历面板应作为「从头阅读」，因此在布局完成后再次固定顶部位置。 */
+     首次进入编辑时先固定顶部；打开面板后再恢复该页面的缓存位置。 */
   function resetResumeViewport() {
     if (!taEl) return;
     taEl.setSelectionRange(0, 0);
@@ -266,7 +314,9 @@
       panelEl.style.display = 'flex';
       if (activeTab === 'chat') chatInputEl.focus();
       else setResumeEditorMode(!loadedValue.trim());
+      restorePanelScroll();
     } else {
+      savePanelScroll();
       panelEl.style.display = 'none';
     }
   }
@@ -666,6 +716,7 @@
       fabPos = changes.fabPos.newValue || null;
       applyFabPosition();
     }
+    if (SCROLL_CACHE_KEY in changes) pageScrollCache = changes[SCROLL_CACHE_KEY].newValue || {};
     if ('resumeMd' in changes && panelEl && taEl) {
       const merged = OB.reconcileExternalTextUpdate(taEl.value, loadedValue, changes.resumeMd.newValue);
       loadedValue = merged.baseline;
@@ -679,9 +730,10 @@
   });
 
   (async () => {
-    const cfg = await safeChrome(() => chrome.storage.local.get(['showResumeFab', 'fabPos']));
+    const cfg = await safeChrome(() => chrome.storage.local.get(['showResumeFab', 'fabPos', SCROLL_CACHE_KEY]));
     if (dead) return;
     fabPos = cfg?.fabPos || null;
+    pageScrollCache = cfg?.[SCROLL_CACHE_KEY] || {};
     applyEnabled(OB.isResumeFabEnabled(cfg?.showResumeFab));
   })();
 })();

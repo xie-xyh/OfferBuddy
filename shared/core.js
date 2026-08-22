@@ -153,6 +153,29 @@
     return { x: Math.round(cx), y: Math.round(cy) };
   }
 
+  /* 按页面保存悬浮组件的滚动位置，并按更新时间淘汰旧页面。
+     纯函数便于内容脚本在写 storage 前先同步更新内存缓存。 */
+  function updatePageScrollCache(input, pageKey, state, limit = 50, now = Date.now()) {
+    const cache = input && typeof input === 'object' && !Array.isArray(input) ? { ...input } : {};
+    const key = String(pageKey || '');
+    if (!key) return cache;
+    const pos = value => {
+      const n = Number(value);
+      return Number.isFinite(n) ? Math.max(0, Math.round(n)) : 0;
+    };
+    cache[key] = {
+      resumePreview: pos(state?.resumePreview),
+      resumeEditor: pos(state?.resumeEditor),
+      chat: pos(state?.chat),
+      updatedAt: Number.isFinite(Number(now)) ? Number(now) : Date.now(),
+    };
+    const max = Math.max(1, Math.floor(Number(limit) || 50));
+    const entries = Object.entries(cache);
+    if (entries.length <= max) return cache;
+    entries.sort((a, b) => Number(b[1]?.updatedAt || 0) - Number(a[1]?.updatedAt || 0));
+    return Object.fromEntries(entries.slice(0, max));
+  }
+
   /* 拼装 GENERATE_FILL 的 userMessage：简历 + 可选补充资料 + 可选附加指令 + 字段 JSON。
      profileNotes 是用户确认过的简历外成稿（自我介绍/游戏经历等），与简历同为填写依据；
      空段落整体省略，与原先 hand-rolled 拼装的结果保持一致。 */
@@ -303,6 +326,7 @@
     chunkFieldsByGroup,
     isResumeFabEnabled,
     clampFabPos,
+    updatePageScrollCache,
     buildFillUserMessage,
     buildChatUserMessage,
     parseSseDataLine,

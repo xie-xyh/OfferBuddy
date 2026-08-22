@@ -26,12 +26,14 @@ test('设置页点击简历「完成」会立即保存，不依赖底部总保�
   assert.match(toggle, /saveResumeDocument/, '「完成」没有保存简历');
 });
 
-test('每次打开悬浮简历都从文档顶部展示', () => {
-  assert.match(fabSrc, /function resetResumeViewport/);
-  assert.match(fabSrc, /scrollTop\s*=\s*0/);
-  assert.match(fabSrc, /setSelectionRange\(0,\s*0\)/);
+test('悬浮组件按当前页面缓存并恢复滚动位置', () => {
+  assert.match(fabSrc, /fabPageScrollCache/);
+  assert.match(fabSrc, /location\.origin[\s\S]*location\.pathname[\s\S]*location\.search[\s\S]*location\.hash/);
+  assert.match(fabSrc, /updatePageScrollCache/);
+  assert.match(fabSrc, /restorePanelScroll/);
   const open = fabSrc.slice(fabSrc.indexOf('async function togglePanel'), fabSrc.indexOf('/* ---------- 助手'));
-  assert.match(open, /setResumeEditorMode/, '打开面板时没有重置简历预览/编辑视口');
+  assert.match(open, /restorePanelScroll/, '再次打开面板时没有恢复当前位置');
+  assert.match(open, /savePanelScroll/, '关闭面板时没有保存当前位置');
 });
 
 test('悬浮简历支持 Markdown 安全预览和编辑模式', () => {
