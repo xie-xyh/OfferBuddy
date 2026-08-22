@@ -248,15 +248,15 @@
     resumePreviewEl.querySelectorAll('ul,ol').forEach(el => { el.style.cssText = 'margin:7px 0;padding-left:22px'; });
     resumePreviewEl.querySelectorAll('li').forEach(el => { el.style.cssText = 'margin:3px 0;line-height:1.65'; });
     resumePreviewEl.querySelectorAll('blockquote').forEach(el => { el.style.cssText = 'margin:8px 0;padding:5px 10px;border-left:3px solid #AAB7D4;background:#F6F8FC;color:#536078'; });
-    resumePreviewEl.querySelectorAll('pre').forEach(el => { el.style.cssText = 'margin:8px 0;padding:9px 10px;overflow:auto;border-radius:7px;background:#F0F2F7;font:12px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace'; });
+    resumePreviewEl.querySelectorAll('pre').forEach(el => { el.style.cssText = 'max-width:100%;box-sizing:border-box;margin:8px 0;padding:9px 10px;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;border-radius:7px;background:#F0F2F7;font:12px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace'; });
     resumePreviewEl.querySelectorAll('code').forEach(el => { if (el.parentElement?.tagName !== 'PRE') el.style.cssText = 'padding:1px 4px;border-radius:4px;background:#F0F2F7;font-family:ui-monospace,SFMono-Regular,Menlo,monospace'; });
     resumePreviewEl.querySelectorAll('a').forEach(el => {
       el.style.cssText = 'color:#2E4BD8;text-decoration:underline';
       el.target = '_blank';
       el.rel = 'noopener noreferrer';
     });
-    resumePreviewEl.querySelectorAll('table').forEach(el => { el.style.cssText = 'width:100%;border-collapse:collapse;margin:8px 0;font-size:12px'; });
-    resumePreviewEl.querySelectorAll('th,td').forEach(el => { el.style.cssText = 'padding:5px 7px;border:1px solid #DDE2EC;text-align:left'; });
+    resumePreviewEl.querySelectorAll('table').forEach(el => { el.style.cssText = 'width:100%;max-width:100%;table-layout:fixed;border-collapse:collapse;margin:8px 0;font-size:12px'; });
+    resumePreviewEl.querySelectorAll('th,td').forEach(el => { el.style.cssText = 'padding:5px 7px;border:1px solid #DDE2EC;text-align:left;overflow-wrap:anywhere'; });
   }
 
   function renderResumeMarkdown() {
@@ -559,7 +559,7 @@
     panelEl.style.cssText = [
       'display:none', // 初始收起；内联 display 会盖过 hidden 属性的 UA 样式，故显隐直接改 display
       'position:fixed', 'left:0', 'top:0', 'z-index:2147483646',
-      'flex-direction:column',
+      'flex-direction:column', 'box-sizing:border-box',
       'background:#fff', 'border-radius:12px', 'overflow:hidden',
       'box-shadow:0 12px 40px rgba(0,0,0,.32)', `font:13px/1.5 ${FONT}`,
     ].join(';');
@@ -587,9 +587,9 @@
 
     /* 简历 tab：Markdown 预览 / 编辑 + 保存/复制 */
     resumeViewEl = document.createElement('div');
-    resumeViewEl.style.cssText = 'display:flex;flex-direction:column;flex:1;min-height:0';
+    resumeViewEl.style.cssText = 'display:flex;flex-direction:column;flex:1;min-width:0;min-height:0;overflow:hidden';
     resumePreviewEl = document.createElement('div');
-    resumePreviewEl.style.cssText = `display:block;flex:1;min-height:0;overflow:auto;padding:12px 16px;color:#1C2536;background:#fff;font:13px/1.65 ${FONT};user-select:text;cursor:text`;
+    resumePreviewEl.style.cssText = `display:block;flex:1;min-width:0;min-height:0;box-sizing:border-box;overflow-y:auto;overflow-x:hidden;padding:12px 16px;color:#1C2536;background:#fff;font:13px/1.65 ${FONT};overflow-wrap:anywhere;user-select:text;cursor:text`;
     resumePreviewEl.addEventListener('mouseup', async () => {
       const selection = window.getSelection();
       if (!selection || selection.isCollapsed) return;
@@ -603,9 +603,10 @@
       setStatus(copied ? '已自动复制选中文字 ✓' : '自动复制失败');
     });
     taEl = document.createElement('textarea');
+    taEl.wrap = 'soft';
     taEl.spellcheck = false;
     taEl.placeholder = '还没有简历。粘贴 Markdown 后点「保存」，或在扩展设置页上传文件解析。';
-    taEl.style.cssText = 'display:none;flex:1;border:none;outline:none;resize:none;padding:12px 14px;tab-size:4;font:12.5px/1.65 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#1C2536;background:#fff';
+    taEl.style.cssText = 'display:none;flex:1;min-width:0;box-sizing:border-box;overflow-x:hidden;border:none;outline:none;resize:none;padding:12px 14px;tab-size:4;font:12.5px/1.65 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#1C2536;background:#fff';
     taEl.addEventListener('keydown', e => {
       if (e.key !== 'Tab') return;
       e.preventDefault();
@@ -647,9 +648,9 @@
 
     /* 助手 tab：消息列表 + 输入行 */
     chatViewEl = document.createElement('div');
-    chatViewEl.style.cssText = 'display:none;flex-direction:column;flex:1;min-height:0';
+    chatViewEl.style.cssText = 'display:none;flex-direction:column;flex:1;min-width:0;min-height:0;overflow:hidden';
     chatListEl = document.createElement('div');
-    chatListEl.style.cssText = 'flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:12px 14px';
+    chatListEl.style.cssText = 'flex:1;min-width:0;min-height:0;box-sizing:border-box;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:10px;padding:12px 14px';
     chatViewEl.appendChild(chatListEl);
     const inputRow = document.createElement('div');
     inputRow.style.cssText = 'display:flex;align-items:flex-end;gap:8px;flex:none;padding:8px 12px;border-top:1px solid #E7EAF0';

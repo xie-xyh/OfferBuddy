@@ -43,6 +43,13 @@ test('悬浮简历支持 Markdown 安全预览和编辑模式', () => {
   assert.match(fabSrc, /applyTabEdit/);
 });
 
+test('悬浮组件固定宽度且内容不产生横向滚动', () => {
+  assert.match(fabSrc, /resumePreviewEl\.style\.cssText[\s\S]*overflow-y:auto[\s\S]*overflow-x:hidden/);
+  assert.match(fabSrc, /overflow-wrap:anywhere/);
+  assert.match(fabSrc, /table-layout:fixed/);
+  assert.match(fabSrc, /taEl\.wrap\s*=\s*['"]soft['"]/);
+});
+
 test('预览区拖选文字后自动复制', () => {
   assert.match(fabSrc, /resumePreviewEl\.addEventListener\(['"]mouseup/);
   assert.match(fabSrc, /getSelection\(\)/);
