@@ -9,7 +9,7 @@
   </p>
   <p>
     <img src="https://img.shields.io/badge/Chrome-Manifest_V3-4285F4?logo=googlechrome&logoColor=white" alt="Chrome Manifest V3" />
-    <img src="https://img.shields.io/badge/version-0.18.0-0E8A66" alt="version 0.18.0" />
+    <img src="https://img.shields.io/badge/version-0.18.1-0E8A66" alt="version 0.18.1" />
     <img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License" />
   </p>
 </div>
@@ -75,7 +75,7 @@ git clone git@github.com:xie-xyh/OfferBuddy.git
 - **简历**：以 Markdown 预览或编辑简历，编辑器支持 Tab / Shift+Tab 缩进；预览中拖选文字会自动复制，保存后下次填写直接生效；
 - **助手**：表单遇到简历里没有现成答案的内容，直接对话让它按简历填写。成稿可以一键插入聚焦的表单字段、复制，或存入「补充资料」让之后的自动填写把它当作依据。代写创作的内容会单独标注，确认后再使用。
 
-不需要时，可以在扩展弹窗里关掉悬浮按钮。
+操作页面上的下拉、日期和其他表单控件时，悬浮面板会保持展开；只有再次点击悬浮按钮、右上角关闭键或按 Esc 才会收起。不需要时，也可以在扩展弹窗里关掉悬浮按钮。
 
 ## 🧩 支持范围
 

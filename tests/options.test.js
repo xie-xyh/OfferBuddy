@@ -65,3 +65,10 @@ test('设置页的简历编辑和 Markdown 预览具有同样的 Tab / 拖选复
   assert.match(src, /\$\('resume-view'\)\.addEventListener\(['"]mouseup/);
   assert.match(src, /已自动复制选中文字/);
 });
+
+test('操作页面表单控件时悬浮组件保持展开', () => {
+  const globals = fabSrc.slice(fabSrc.indexOf('/* ---------- 全局事件'), fabSrc.indexOf('/* 设置页 / popup'));
+  assert.doesNotMatch(globals, /mousedown[^\n]*onDocMouseDown|onDocMouseDown[\s\S]*togglePanel\(false\)/,
+    '点击组件外的表单控件不应自动收起');
+  assert.match(globals, /Escape[\s\S]*togglePanel\(false\)/, 'Esc 仍应可主动收起组件');
+});

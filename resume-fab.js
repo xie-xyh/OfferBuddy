@@ -56,7 +56,6 @@
     panelEl?.remove();
     document.removeEventListener('mousemove', onDragMove);
     document.removeEventListener('mouseup', onDragEnd);
-    document.removeEventListener('mousedown', onDocMouseDown, true);
     document.removeEventListener('keydown', onDocKeyDown);
     document.removeEventListener('focusin', onFocusIn, true);
     window.removeEventListener('resize', applyFabPosition);
@@ -649,19 +648,11 @@
 
   /* ---------- 全局事件 ---------- */
 
-  /* 面板外点击关闭（capture 阶段；destroy 时需同名引用移除）。
-     例外：点击页面表单控件不收起——那是用户在挑选「插入聚焦字段」的目标，
-     focusin 会同步记录该控件 */
-  function onDocMouseDown(e) {
-    if (!panelEl || panelEl.style.display === 'none') return;
-    if (panelEl.contains(e.target) || btnEl.contains(e.target)) return;
-    if (isTextEditable(e.target)) return;
-    togglePanel(false);
-  }
+  /* 填写页上经常需要边看简历边操作下拉、日期、单选和弹窗，
+     因此不再用「点击面板外部」自动收起。只保留按钮、关闭键和 Esc 主动收起。 */
   function onDocKeyDown(e) {
     if (e.key === 'Escape' && panelEl && panelEl.style.display !== 'none') togglePanel(false);
   }
-  document.addEventListener('mousedown', onDocMouseDown, true);
   document.addEventListener('keydown', onDocKeyDown);
   document.addEventListener('focusin', onFocusIn, true);
   window.addEventListener('resize', applyFabPosition);
